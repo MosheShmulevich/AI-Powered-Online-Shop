@@ -1,7 +1,7 @@
 ﻿using AIPoweredOnlineShop.Models;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using AIPoweredOnlineShop.Models;
+
 
 namespace AIPoweredOnlineShop.Data
 {
@@ -9,6 +9,8 @@ namespace AIPoweredOnlineShop.Data
     {
         public DbSet<Product> Products { get; set; }
         public DbSet<Category> Categories { get; set; }
+        public DbSet<Cart> Carts { get; set; }
+        public DbSet<CartItem> CartItems { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

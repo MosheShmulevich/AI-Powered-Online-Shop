@@ -1,0 +1,69 @@
+﻿@model AIPoweredOnlineShop.Models.Product
+
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<div class="container mt-4">
+    <a asp-controller="Products" asp-action="Index"
+       class="btn btn-outline-secondary mb-4">
+        ← Back to Products
+    </a>
+
+    <div class="row g-5">
+        <div class="col-md-6">
+            <img src="@Model.ImageUrl"
+                 alt="@Model.Name"
+                 class="img-fluid rounded"
+                 style="width: 100%; height: 400px; object-fit: contain;" />
+        </div>
+
+        <div class="col-md-6">
+            <span class="badge bg-secondary mb-3">
+                @Model.Category.Name
+            </span>
+
+            <h2>@Model.Name</h2>
+            <p class="text-muted">@Model.Description</p>
+
+            <h3 class="text-primary my-4">
+                ₪@Model.Price.ToString("N2")
+            </h3>
+
+            <h5>Specifications</h5>
+            <p>@Model.Specifications</p>
+
+            <h5>Availability</h5>
+            @if (Model.StockQuantity > 0)
+            {
+                <p class="text-success">
+                    In Stock (@Model.StockQuantity available)
+                </p>
+            }
+            else
+            {
+                <p class="text-danger">Out of Stock</p>
+            }
+
+            <div class="mt-4">
+                @if (Model.StockQuantity > 0)
+                {
+                    <form asp-controller="Cart" asp-action="Add" method="post">
+                        <input type="hidden" name="productId" value="@Model.Id" />
+                        <input type="hidden" name="quantity" value="1" />
+
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            Add to Cart
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <button class="btn btn-secondary btn-lg" disabled>
+                        Out of Stock
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>

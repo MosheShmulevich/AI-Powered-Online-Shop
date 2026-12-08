@@ -7,6 +7,55 @@
 <h2>Explore Our Products</h2>
 <p>Find the right tech for your needs.</p>
 
+<form asp-controller="Products" asp-action="Index" method="get" class="mb-4">
+    <div class="input-group">
+        <input type="text"
+               name="search"
+               class="form-control"
+               placeholder="Search products..." />
+
+        <select name="categoryId" class="form-select">
+            <option value="">All Categories</option>
+
+            @foreach (var category in ViewBag.Categories)
+            {
+                <option value="@category.Id">
+                    @category.Name
+                </option>
+            }
+        </select>
+        <select name="sortOrder" class="form-select">
+            <option value="">Default Sorting</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+        </select>
+        <div class="input-group-text">
+            <input type="checkbox"
+                   name="inStockOnly"
+                   value="true"
+                   class="form-check-input mt-0 me-2"
+                   id="inStockOnly" />
+            <label for="inStockOnly">In Stock Only</label>
+        </div>
+        <input type="number"
+               name="minPrice"
+               class="form-control"
+               placeholder="Min Price ₪"
+               min="0"
+               step="0.01" />
+
+        <input type="number"
+               name="maxPrice"
+               class="form-control"
+               placeholder="Max Price ₪"
+               min="0"
+               step="0.01" />
+        <button type="submit" class="btn btn-primary">
+            Search
+        </button>
+    </div>
+</form>
+
 <div class="row g-4">
     @foreach (var product in Model)
     {
@@ -17,7 +66,14 @@
                      alt="@product.Name"
                      style="height: 180px; object-fit: contain; padding: 15px;" />
                 <div class="card-body">
-                    <h5 class="card-title">@product.Name</h5>
+                    <h5 class="card-title">
+                        <a asp-controller="Products"
+                           asp-action="Details"
+                           asp-route-id="@product.Id"
+                           class="stretched-link text-decoration-none text-dark">
+                            @product.Name
+                        </a>
+                    </h5>
                     <p class="card-text">@product.Description</p>
                     <h5 class="text-primary">₪@product.Price.ToString("N2")</h5>
                     <p class="text-muted">Stock: @product.StockQuantity</p>
