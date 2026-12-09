@@ -21,17 +21,31 @@ namespace AIPoweredOnlineShop.Controllers
         private string? CurrentUserId =>
             User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-        public IActionResult Index()
+        public async Task<IActionResult> Index()
         {
-            return View();
+            if (CurrentUserId == null)
+                return Challenge();
+
+            var cart = await _context.Carts
+                .Include(c => c.Items)
+                .ThenInclude(i => i.Product)
+                .FirstOrDefaultAsync(c => c.UserId == CurrentUserId);
+
+            return View(cart);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Add(int productId, int quantity = 1)
+        public async Task<IActionResult> Add(
+            int productId, int quantity = 1, bool returnToCart = false)
         {
             if (CurrentUserId == null)
                 return Challenge();
+
+            IActionResult ReturnToPage() =>
+                returnToCart
+                    ? RedirectToAction(nameof(Index))
+                    : RedirectToAction("Details", "Products", new { id = productId });
 
             var product = await _context.Products
                 .FirstOrDefaultAsync(p => p.Id == productId);
@@ -42,20 +56,14 @@ namespace AIPoweredOnlineShop.Controllers
             if (quantity <= 0)
             {
                 TempData["Error"] = "Invalid quantity.";
-                return RedirectToAction("Details", "Products", new { id = productId });
+                return ReturnToPage();
             }
 
             var cart = await _context.Carts
                 .Include(c => c.Items)
                 .FirstOrDefaultAsync(c => c.UserId == CurrentUserId);
 
-            if (cart == null)
-            {
-                cart = new Cart { UserId = CurrentUserId };
-                _context.Carts.Add(cart);
-            }
-
-            var cartItem = cart.Items
+            var cartItem = cart?.Items
                 .FirstOrDefault(i => i.ProductId == productId);
 
             int existingQuantity = cartItem?.Quantity ?? 0;
@@ -63,7 +71,13 @@ namespace AIPoweredOnlineShop.Controllers
             if (quantity > product.StockQuantity - existingQuantity)
             {
                 TempData["Error"] = "Not enough stock available.";
-                return RedirectToAction("Details", "Products", new { id = productId });
+                return ReturnToPage();
+            }
+
+            if (cart == null)
+            {
+                cart = new Cart { UserId = CurrentUserId };
+                _context.Carts.Add(cart);
             }
 
             if (cartItem == null)
@@ -82,8 +96,57 @@ namespace AIPoweredOnlineShop.Controllers
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Product added to cart!";
+            return ReturnToPage();
+        }
 
-            return RedirectToAction("Details", "Products", new { id = productId });
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Decrease(int cartItemId)
+        {
+            if (CurrentUserId == null)
+                return Challenge();
+
+            var item = await _context.CartItems
+                .Include(i => i.Cart)
+                .FirstOrDefaultAsync(i =>
+                    i.Id == cartItemId &&
+                    i.Cart.UserId == CurrentUserId);
+
+            if (item == null)
+                return NotFound();
+
+            if (item.Quantity > 1)
+                item.Quantity--;
+            else
+                _context.CartItems.Remove(item);
+
+            await _context.SaveChangesAsync();
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Remove(int cartItemId)
+        {
+            if (CurrentUserId == null)
+                return Challenge();
+
+            var item = await _context.CartItems
+                .Include(i => i.Cart)
+                .FirstOrDefaultAsync(i =>
+                    i.Id == cartItemId &&
+                    i.Cart.UserId == CurrentUserId);
+
+            if (item == null)
+                return NotFound();
+
+            _context.CartItems.Remove(item);
+            await _context.SaveChangesAsync();
+
+          
+
+            return RedirectToAction(nameof(Index));
         }
     }
 }

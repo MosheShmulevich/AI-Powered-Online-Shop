@@ -1,0 +1,102 @@
+﻿@model AIPoweredOnlineShop.Models.Cart
+
+@{
+    ViewData["Title"] = "Checkout";
+
+    decimal total = Model.Items.Sum(item =>
+        item.Product.Price * item.Quantity);
+}
+
+<div class="container mt-4">
+    <h2>Checkout 🛒</h2>
+    <hr />
+
+    @if (TempData["PaymentMessage"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["PaymentMessage"]
+        </div>
+    }
+
+    @if (TempData["PaymentError"] != null)
+    {
+        <div class="alert alert-danger">
+            @TempData["PaymentError"]
+        </div>
+    }
+
+    <h4>Order Summary</h4>
+
+    <table class="table table-striped align-middle mt-3">
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Unit Price</th>
+                <th>Quantity</th>
+                <th>Subtotal</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var item in Model.Items)
+            {
+                <tr>
+                    <td>@item.Product.Name</td>
+                    <td>₪@item.Product.Price.ToString("N2")</td>
+                    <td>@item.Quantity</td>
+                    <td>
+                        ₪@((item.Product.Price * item.Quantity).ToString("N2"))
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h3 class="text-end mt-4">
+        Total: ₪@total.ToString("N2")
+    </h3>
+
+    <div class="d-flex gap-2 mt-4 flex-wrap">
+        <a asp-controller="Cart"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+            Back to Cart
+        </a>
+
+        <form asp-controller="Checkout"
+              asp-action="ProcessPayment"
+              method="post">
+            <input type="hidden"
+                   name="checkoutToken"
+                   value="@ViewBag.CheckoutToken" />
+
+            <input type="hidden"
+                   name="simulateSuccess"
+                   value="true" />
+
+            <button type="submit" class="btn btn-success">
+                Simulate Successful Payment
+            </button>
+        </form>
+
+        <form asp-controller="Checkout"
+              asp-action="ProcessPayment"
+              method="post">
+            <input type="hidden"
+                   name="checkoutToken"
+                   value="@ViewBag.CheckoutToken" />
+
+            <input type="hidden"
+                   name="simulateSuccess"
+                   value="false" />
+
+            <button type="submit" class="btn btn-danger">
+                Simulate Failed Payment
+            </button>
+        </form>
+    </div>
+
+    <p class="text-muted mt-3">
+        Development only — no real payment is processed.
+    </p>
+</div>
