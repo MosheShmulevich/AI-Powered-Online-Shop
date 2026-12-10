@@ -1,0 +1,108 @@
+﻿@model IEnumerable<AIPoweredOnlineShop.Models.Product>
+
+@{
+    ViewData["Title"] = "Manage Products";
+}
+
+<div class="container mt-4">
+    <h2>📦 Manage Products</h2>
+    <p class="text-muted">
+        View and manage the TechZone product catalog.
+    </p>
+    <hr />
+
+    @if (TempData["AdminSuccess"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["AdminSuccess"]
+        </div>
+    }
+
+    <div class="mb-3">
+        <a asp-controller="Admin"
+           asp-action="Create"
+           class="btn btn-success">
+            + Add New Product
+        </a>
+    </div>
+
+    <table class="table table-striped table-hover align-middle">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var product in Model)
+            {
+                <tr>
+                    <td>@product.Id</td>
+
+                    <td>
+                        <div class="d-flex align-items-center gap-3">
+                            <img src="@product.ImageUrl"
+                                 alt="@product.Name"
+                                 style="width:55px; height:55px; object-fit:contain;" />
+                            <span>@product.Name</span>
+                        </div>
+                    </td>
+
+                    <td>@product.Category.Name</td>
+                    <td>₪@product.Price.ToString("N2")</td>
+
+                    <td>@product.StockQuantity</td>
+
+                    <td>
+                        @if (product.IsActive)
+                        {
+                            <span class="badge bg-success">Active</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Hidden</span>
+                        }
+                    </td>
+
+                    <td>
+                        <div class="d-flex gap-2">
+                            <a asp-controller="Admin"
+                               asp-action="Edit"
+                               asp-route-id="@product.Id"
+                               class="btn btn-outline-primary btn-sm">
+                                Edit
+                            </a>
+
+                            @if (product.IsActive)
+                            {
+                                <form asp-controller="Admin"
+                                      asp-action="Hide"
+                                      asp-route-id="@product.Id"
+                                      method="post"
+                                      onsubmit="return confirm('Hide this product?');">
+
+                                    <button type="submit"
+                                            class="btn btn-outline-danger btn-sm">
+                                        Hide
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <a asp-controller="Admin"
+       asp-action="Index"
+       class="btn btn-outline-secondary mt-3">
+        ← Back to Dashboard
+    </a>
+</div>

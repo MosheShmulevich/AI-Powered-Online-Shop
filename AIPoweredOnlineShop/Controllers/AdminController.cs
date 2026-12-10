@@ -1,0 +1,179 @@
+﻿
+using AIPoweredOnlineShop.Data;
+using AIPoweredOnlineShop.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+
+namespace AIPoweredOnlineShop.Controllers
+{
+    [Authorize(Roles = "Administrator")]
+    public class AdminController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+
+        public AdminController(ApplicationDbContext context)
+        {
+            _context = context;
+        }
+
+        public IActionResult Index()
+        {
+            return View();
+        }
+
+        public async Task<IActionResult> Products()
+        {
+            var products = await _context.Products
+                .Include(p => p.Category)
+                .OrderBy(p => p.Id)
+                .ToListAsync();
+
+            return View(products);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Create()
+        {
+            await LoadCategories();
+            return View(new Product());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(Product product)
+        {
+            ModelState.Remove(nameof(Product.Category));
+
+            if (product.Price < 0)
+                ModelState.AddModelError(
+                    nameof(Product.Price),
+                    "Price cannot be negative.");
+
+            if (product.StockQuantity < 0)
+                ModelState.AddModelError(
+                    nameof(Product.StockQuantity),
+                    "Stock cannot be negative.");
+
+            bool categoryExists = await _context.Categories
+                .AnyAsync(c => c.Id == product.CategoryId);
+
+            if (!categoryExists)
+                ModelState.AddModelError(
+                    nameof(Product.CategoryId),
+                    "Please select a valid category.");
+
+            if (!ModelState.IsValid)
+            {
+                await LoadCategories();
+                return View(product);
+            }
+
+            product.Id = 0;
+
+            _context.Products.Add(product);
+            await _context.SaveChangesAsync();
+
+            TempData["AdminSuccess"] =
+                "Product created successfully!";
+
+            return RedirectToAction(nameof(Products));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Edit(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+
+            if (product == null)
+                return NotFound();
+
+            await LoadCategories();
+            return View(product);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, Product input)
+        {
+            if (id != input.Id)
+                return BadRequest();
+
+            ModelState.Remove(nameof(Product.Category));
+
+            if (input.Price < 0)
+                ModelState.AddModelError(
+                    nameof(Product.Price),
+                    "Price cannot be negative.");
+
+            if (input.StockQuantity < 0)
+                ModelState.AddModelError(
+                    nameof(Product.StockQuantity),
+                    "Stock cannot be negative.");
+
+            bool categoryExists = await _context.Categories
+                .AnyAsync(c => c.Id == input.CategoryId);
+
+            if (!categoryExists)
+                ModelState.AddModelError(
+                    nameof(Product.CategoryId),
+                    "Please select a valid category.");
+
+            if (!ModelState.IsValid)
+            {
+                await LoadCategories();
+                return View(input);
+            }
+
+            var product = await _context.Products.FindAsync(id);
+
+            if (product == null)
+                return NotFound();
+
+            product.Name = input.Name;
+            product.Description = input.Description;
+            product.Price = input.Price;
+            product.StockQuantity = input.StockQuantity;
+            product.Specifications = input.Specifications;
+            product.ImageUrl = input.ImageUrl;
+            product.CategoryId = input.CategoryId;
+
+            await _context.SaveChangesAsync();
+
+            TempData["AdminSuccess"] =
+                "Product updated successfully!";
+
+            return RedirectToAction(nameof(Products));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Hide(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+
+            if (product == null)
+                return NotFound();
+
+            product.IsActive = false;
+
+            await _context.SaveChangesAsync();
+
+            TempData["AdminSuccess"] =
+                "Product hidden successfully!";
+
+            return RedirectToAction(nameof(Products));
+        }
+
+        private async Task LoadCategories()
+        {
+            var categories = await _context.Categories
+                .OrderBy(c => c.Name)
+                .ToListAsync();
+
+            ViewBag.Categories = new SelectList(
+                categories, "Id", "Name");
+        }
+    }
+}
