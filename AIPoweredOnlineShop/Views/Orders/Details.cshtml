@@ -1,0 +1,61 @@
+﻿@model AIPoweredOnlineShop.Models.Order
+
+@{
+    ViewData["Title"] = "Order Details";
+}
+
+<div class="container mt-4">
+    <h2>📦 Order #@Model.Id</h2>
+    <hr />
+
+    <div class="mb-4">
+        <p>
+            <strong>Order Date:</strong>
+            @Model.OrderDate.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+        </p>
+
+        <p>
+            <strong>Status:</strong>
+            <span class="badge bg-primary">
+                @Model.Status
+            </span>
+        </p>
+    </div>
+
+    <h4>Purchased Products</h4>
+
+    <table class="table table-striped align-middle mt-3">
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Unit Price</th>
+                <th>Quantity</th>
+                <th>Subtotal</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var item in Model.Items)
+            {
+                <tr>
+                    <td>@item.Product.Name</td>
+                    <td>₪@item.UnitPrice.ToString("N2")</td>
+                    <td>@item.Quantity</td>
+                    <td>
+                        ₪@((item.UnitPrice * item.Quantity).ToString("N2"))
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h4 class="text-end mt-4">
+        Total: ₪@Model.TotalAmount.ToString("N2")
+    </h4>
+
+    <a asp-controller="Orders"
+       asp-action="Index"
+       class="btn btn-outline-primary mt-3">
+        ← Back to My Orders
+    </a>
+</div>

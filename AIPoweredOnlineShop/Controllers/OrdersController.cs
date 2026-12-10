@@ -33,5 +33,27 @@ namespace AIPoweredOnlineShop.Controllers
 
             return View(orders);
         }
+
+        public async Task<IActionResult> Details(int id)
+        {
+            var userId = User.FindFirstValue(
+                ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(userId))
+                return Challenge();
+
+            var order = await _context.Orders
+                .AsNoTracking()
+                .Include(o => o.Items)
+                .ThenInclude(i => i.Product)
+                .FirstOrDefaultAsync(o =>
+                    o.Id == id &&
+                    o.UserId == userId);
+
+            if (order == null)
+                return NotFound();
+
+            return View(order);
+        }
     }
 }

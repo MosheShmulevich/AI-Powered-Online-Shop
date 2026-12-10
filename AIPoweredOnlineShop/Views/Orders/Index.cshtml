@@ -1,0 +1,64 @@
+﻿@model IEnumerable<AIPoweredOnlineShop.Models.Order>
+
+@{
+    ViewData["Title"] = "My Orders";
+}
+
+<div class="container mt-4">
+    <h2>📦 My Orders</h2>
+    <hr />
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">
+            You haven't placed any orders yet.
+        </div>
+
+        <a asp-controller="Products"
+           asp-action="Index"
+           class="btn btn-primary">
+            Start Shopping
+        </a>
+    }
+    else
+    {
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Order #</th>
+                    <th>Date</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var order in Model)
+                {
+                    <tr>
+                        <td>
+                            <a asp-controller="Orders"
+                               asp-action="Details"
+                               asp-route-id="@order.Id"
+                               class="text-decoration-none fw-bold">
+                                #@order.Id
+                            </a>
+                        </td>
+
+                        <td>
+                            @order.OrderDate.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                        </td>
+
+                        <td>₪@order.TotalAmount.ToString("N2")</td>
+
+                        <td>
+                            <span class="badge bg-primary">
+                                @order.Status
+                            </span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
