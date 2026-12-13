@@ -23,6 +23,61 @@ namespace AIPoweredOnlineShop.Controllers
             return View();
         }
 
+        private IQueryable<AdminCustomerViewModel> CustomerSummaries()
+        {
+            // Exclude administrators without requiring a Customer role assignment.
+            var administratorIds = from membership in _context.UserRoles
+                                   join role in _context.Roles on membership.RoleId equals role.Id
+                                   where role.NormalizedName == "ADMINISTRATOR"
+                                   select membership.UserId;
+
+            return _context.Users.AsNoTracking()
+                .Where(user => !administratorIds.Contains(user.Id))
+                .Select(user => new AdminCustomerViewModel
+                {
+                    Id = user.Id,
+                    Email = user.Email,
+                    UserName = user.UserName,
+                    EmailConfirmed = user.EmailConfirmed,
+                    OrderCount = _context.Orders.Count(order => order.UserId == user.Id)
+                });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Customers()
+        {
+            var customers = await CustomerSummaries()
+                .OrderBy(customer => customer.Email)
+                .ThenBy(customer => customer.UserName)
+                .ToListAsync();
+            return View(customers);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> CustomerOrders(string? id)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+                return NotFound();
+
+            var customer = await CustomerSummaries().SingleOrDefaultAsync(c => c.Id == id);
+            if (customer == null)
+                return NotFound();
+
+            customer.Orders = await _context.Orders.AsNoTracking()
+                .Where(order => order.UserId == id)
+                .OrderByDescending(order => order.OrderDate)
+                .ThenByDescending(order => order.Id)
+                .Select(order => new AdminOrderViewModel
+                {
+                    Id = order.Id,
+                    OrderDate = order.OrderDate,
+                    TotalAmount = order.TotalAmount,
+                    Status = order.Status
+                })
+                .ToListAsync();
+            return View(customer);
+        }
+
         // xmin changes on every PostgreSQL row update, even if the status changes back.
         private IQueryable<AdminOrderViewModel> OrderSummaries() =>
             _context.Database.SqlQueryRaw<AdminOrderViewModel>("""
