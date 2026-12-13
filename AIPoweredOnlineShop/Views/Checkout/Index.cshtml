@@ -1,10 +1,12 @@
 ﻿@model AIPoweredOnlineShop.Models.Cart
 
+@using AIPoweredOnlineShop.Services
 @{
+    var day = (DateOnly)ViewBag.PricingDay;
     ViewData["Title"] = "Checkout";
 
     decimal total = Model.Items.Sum(item =>
-        item.Product.Price * item.Quantity);
+        DiscountPricing.UnitPrice(item.Product, day) * item.Quantity);
 }
 
 <div class="container mt-4">
@@ -42,10 +44,17 @@
             {
                 <tr>
                     <td>@item.Product.Name</td>
-                    <td>₪@item.Product.Price.ToString("N2")</td>
+                    <td>
+                        @if (DiscountPricing.Active(item.Product, day))
+                        {
+                            <del class="text-muted">₪@item.Product.Price.ToString("N2")</del>
+                            <span class="badge bg-success">@(item.Product.DiscountPercentage?.ToString("0.##"))% off</span>
+                        }
+                        <strong class="text-primary">₪@DiscountPricing.UnitPrice(item.Product, day).ToString("N2")</strong>
+                    </td>
                     <td>@item.Quantity</td>
                     <td>
-                        ₪@((item.Product.Price * item.Quantity).ToString("N2"))
+                        ₪@((DiscountPricing.UnitPrice(item.Product, day) * item.Quantity).ToString("N2"))
                     </td>
                 </tr>
             }
@@ -70,6 +79,7 @@
                    name="checkoutToken"
                    value="@ViewBag.CheckoutToken" />
 
+            <input type="hidden" name="quote" value="@ViewBag.Quote" />
             <input type="hidden"
                    name="simulateSuccess"
                    value="true" />

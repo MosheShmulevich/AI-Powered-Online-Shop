@@ -1,0 +1,48 @@
+@using AIPoweredOnlineShop.Services
+@model IEnumerable<Product>
+@{
+    ViewData["Title"] = "Manage Discounts";
+    var today = DiscountPricing.Today;
+}
+<h2>Manage Discounts</h2>
+<p>Dates include both days and follow Israel local time. Prices shown are for today.</p>
+@if (TempData["AdminSuccess"] is string message)
+{
+    <div class="alert alert-success" role="status">@message</div>
+}
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr>
+            <th>Product</th><th>Original</th><th>Discount</th><th>Dates</th>
+            <th>Today's price</th><th>Status</th><th>Actions</th>
+        </tr></thead>
+        <tbody>
+        @foreach (var p in Model)
+        {
+            var hasDiscount = p.DiscountPercentage.HasValue;
+            var status = !hasDiscount ? "No discount" : DiscountPricing.Active(p, today)
+                ? "Active" : p.DiscountStartDate > today ? "Scheduled" : "Expired";
+            <tr>
+                <td>@p.Name @(!p.IsActive ? "(hidden)" : "")</td>
+                <td>₪@p.Price.ToString("N2")</td>
+                <td>@(hasDiscount ? $"{p.DiscountPercentage:0.##}%" : "—")</td>
+                <td>@(hasDiscount ? $"{p.DiscountStartDate:dd/MM/yyyy} – {p.DiscountEndDate:dd/MM/yyyy}" : "—")</td>
+                <td>₪@DiscountPricing.UnitPrice(p, today).ToString("N2")</td>
+                <td>@status</td>
+                <td>
+                    <a class="btn btn-sm btn-outline-primary" asp-action="EditDiscount"
+                       asp-route-id="@p.Id">@(hasDiscount ? "Edit" : "Add")</a>
+                    @if (hasDiscount)
+                    {
+                        <form class="d-inline" asp-action="RemoveDiscount" asp-route-id="@p.Id"
+                              method="post" onsubmit="return confirm('Remove this discount?')">
+                            <button class="btn btn-sm btn-outline-danger">Remove</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<a asp-action="Index" class="btn btn-secondary">Back to Dashboard</a>

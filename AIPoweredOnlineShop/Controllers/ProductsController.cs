@@ -1,6 +1,7 @@
 ﻿
 using AIPoweredOnlineShop.Data;
 using AIPoweredOnlineShop.Models;
+using AIPoweredOnlineShop.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,6 +21,7 @@ namespace AIPoweredOnlineShop.Controllers
             int? categoryId,
             string? sortOrder,
             bool inStockOnly = false,
+            bool onSaleOnly = false,
             decimal? minPrice = null,
             decimal? maxPrice = null)
         {
@@ -47,30 +49,38 @@ namespace AIPoweredOnlineShop.Controllers
                     p.StockQuantity > 0);
             }
 
+            var day = DiscountPricing.Today;
+            ViewBag.PricingDay = day;
+            ViewBag.OnSaleOnly = onSaleOnly;
+            if (onSaleOnly)
+                products = products.Where(p => p.DiscountPercentage != null &&
+                    p.DiscountStartDate <= day && p.DiscountEndDate >= day);
+
+            var priced = DiscountPricing.WithPrices(products, day);
             if (minPrice.HasValue && minPrice.Value >= 0)
             {
-                products = products.Where(p =>
+                priced = priced.Where(p =>
                     p.Price >= minPrice.Value);
             }
 
             if (maxPrice.HasValue && maxPrice.Value >= 0)
             {
-                products = products.Where(p =>
+                priced = priced.Where(p =>
                     p.Price <= maxPrice.Value);
             }
 
-            products = sortOrder switch
+            priced = sortOrder switch
             {
-                "price_asc" => products.OrderBy(p => p.Price),
-                "price_desc" => products.OrderByDescending(p => p.Price),
-                _ => products.OrderBy(p => p.Id)
+                "price_asc" => priced.OrderBy(p => p.Price),
+                "price_desc" => priced.OrderByDescending(p => p.Price),
+                _ => priced.OrderBy(p => p.Product.Id)
             };
 
             ViewBag.Categories = await _context.Categories
                 .AsNoTracking()
                 .ToListAsync();
 
-            return View(await products.ToListAsync());
+            return View(await priced.Select(p => p.Product).ToListAsync());
         }
 
         public async Task<IActionResult> Details(int id)

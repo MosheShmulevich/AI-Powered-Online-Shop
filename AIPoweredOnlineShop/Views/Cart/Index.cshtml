@@ -1,10 +1,12 @@
 ﻿@model AIPoweredOnlineShop.Models.Cart
 
+@using AIPoweredOnlineShop.Services
 @{
+    var day = DiscountPricing.Today;
     ViewData["Title"] = "Shopping Cart";
 
     decimal total = Model?.Items.Sum(item =>
-        item.Product.Price * item.Quantity) ?? 0;
+        DiscountPricing.UnitPrice(item.Product, day) * item.Quantity) ?? 0;
 }
 
 <div class="container mt-4">
@@ -49,7 +51,14 @@
                     <tr>
                         <td>@item.Product.Name</td>
 
-                        <td>₪@item.Product.Price.ToString("N2")</td>
+                        <td>
+                            @if (DiscountPricing.Active(item.Product, day))
+                            {
+                                <del class="text-muted">₪@item.Product.Price.ToString("N2")</del>
+                                <span class="badge bg-success">@(item.Product.DiscountPercentage?.ToString("0.##"))% off</span>
+                            }
+                            <strong class="text-primary">₪@DiscountPricing.UnitPrice(item.Product, day).ToString("N2")</strong>
+                        </td>
 
                         <td>
                             <div class="d-flex align-items-center gap-2">
@@ -96,7 +105,7 @@
                         </td>
 
                         <td>
-                            ₪@((item.Product.Price * item.Quantity).ToString("N2"))
+                            ₪@((DiscountPricing.UnitPrice(item.Product, day) * item.Quantity).ToString("N2"))
                         </td>
 
                         <td>

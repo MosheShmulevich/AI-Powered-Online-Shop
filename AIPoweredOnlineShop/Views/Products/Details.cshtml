@@ -1,6 +1,8 @@
 ﻿@model AIPoweredOnlineShop.Models.Product
 
+@using AIPoweredOnlineShop.Services
 @{
+    var day = DiscountPricing.Today;
     ViewData["Title"] = Model.Name;
 }
 
@@ -27,7 +29,14 @@
             <p class="text-muted">@Model.Description</p>
 
             <h3 class="text-primary my-4">
-                ₪@Model.Price.ToString("N2")
+                <span>
+                    @if (DiscountPricing.Active(Model, day))
+                    {
+                        <del class="text-muted">₪@Model.Price.ToString("N2")</del>
+                        <span class="badge bg-success">@(Model.DiscountPercentage?.ToString("0.##"))% off</span>
+                    }
+                    <strong class="text-primary">₪@DiscountPricing.UnitPrice(Model, day).ToString("N2")</strong>
+                </span>
             </h3>
 
             <h5>Specifications</h5>

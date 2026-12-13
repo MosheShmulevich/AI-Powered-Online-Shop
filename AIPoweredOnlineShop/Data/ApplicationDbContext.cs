@@ -17,6 +17,15 @@ namespace AIPoweredOnlineShop.Data
         {
             base.OnModelCreating(modelBuilder);
 
+            modelBuilder.Entity<Product>().Property(p => p.DiscountPercentage).HasPrecision(5, 2);
+            modelBuilder.Entity<Product>().ToTable("Products", table =>
+                table.HasCheckConstraint("CK_Products_Discount", """
+                    ("DiscountPercentage" IS NULL AND "DiscountStartDate" IS NULL AND "DiscountEndDate" IS NULL)
+                    OR ("DiscountPercentage" IS NOT NULL AND "DiscountPercentage" BETWEEN 1 AND 99
+                        AND "DiscountStartDate" IS NOT NULL AND "DiscountEndDate" IS NOT NULL
+                        AND ("DiscountEndDate" - "DiscountStartDate") BETWEEN 0 AND 6)
+                    """));
+
             modelBuilder.Entity<Category>().HasData(
                 new Category { Id = 1, Name = "Laptops" },
                 new Category { Id = 2, Name = "Smartphones" },

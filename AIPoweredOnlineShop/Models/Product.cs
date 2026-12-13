@@ -11,6 +11,10 @@ namespace AIPoweredOnlineShop.Models
 
         public decimal Price { get; set; }
 
+        public decimal? DiscountPercentage { get; set; }
+        public DateOnly? DiscountStartDate { get; set; }
+        public DateOnly? DiscountEndDate { get; set; }
+
         public int StockQuantity { get; set; }
 
         public string Specifications { get; set; } = string.Empty;

@@ -182,6 +182,16 @@ namespace AIPoweredOnlineShop.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateOnly?>("DiscountEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("DiscountPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateOnly?>("DiscountStartDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("ImageUrl")
                         .IsRequired()
                         .HasColumnType("text");
@@ -207,7 +217,10 @@ namespace AIPoweredOnlineShop.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.ToTable("Products");
+                    b.ToTable("Products", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Products_Discount", "(\"DiscountPercentage\" IS NULL AND \"DiscountStartDate\" IS NULL AND \"DiscountEndDate\" IS NULL)\r\nOR (\"DiscountPercentage\" IS NOT NULL AND \"DiscountPercentage\" BETWEEN 1 AND 99\r\n    AND \"DiscountStartDate\" IS NOT NULL AND \"DiscountEndDate\" IS NOT NULL\r\n    AND (\"DiscountEndDate\" - \"DiscountStartDate\") BETWEEN 0 AND 6)");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>

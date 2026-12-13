@@ -5,6 +5,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using AIPoweredOnlineShop.Services;
+using Microsoft.AspNetCore.DataProtection;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Security.Claims;
 
 namespace AIPoweredOnlineShop.Controllers
@@ -14,9 +18,30 @@ namespace AIPoweredOnlineShop.Controllers
     {
         private readonly ApplicationDbContext _context;
 
-        public CheckoutController(ApplicationDbContext context)
+        private readonly IDataProtector _quotes;
+
+        public CheckoutController(ApplicationDbContext context, IDataProtectionProvider protection)
         {
             _context = context;
+            _quotes = protection.CreateProtector("TechZone.Checkout.v1");
+        }
+
+        private static string Quote(Cart cart, string token, DateOnly day) =>
+            JsonSerializer.Serialize(new
+            {
+                cart.UserId, cart.Id, token,
+                Items = cart.Items.OrderBy(i => i.Id).Select(i => new
+                {
+                    i.Id, i.ProductId, i.Quantity,
+                    Price = DiscountPricing.UnitPrice(i.Product, day)
+                })
+            });
+
+        private bool MatchesQuote(string? quote, string current)
+        {
+            if (string.IsNullOrWhiteSpace(quote)) return false;
+            try { return _quotes.Unprotect(quote) == current; }
+            catch (CryptographicException) { return false; }
         }
 
         private string? CurrentUserId =>
@@ -40,7 +65,11 @@ namespace AIPoweredOnlineShop.Controllers
                 return RedirectToAction("Index", "Cart");
             }
 
-            ViewBag.CheckoutToken = Guid.NewGuid().ToString("N");
+            var token = Guid.NewGuid().ToString("N");
+            var day = DiscountPricing.Today;
+            ViewBag.CheckoutToken = token;
+            ViewBag.PricingDay = day;
+            ViewBag.Quote = _quotes.Protect(Quote(cart, token, day));
 
             return View(cart);
         }
@@ -49,7 +78,7 @@ namespace AIPoweredOnlineShop.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ProcessPayment(
             bool simulateSuccess,
-            string checkoutToken)
+            string checkoutToken, string? quote)
         {
             if (CurrentUserId == null)
                 return Challenge();
@@ -99,6 +128,14 @@ namespace AIPoweredOnlineShop.Controllers
                     return RedirectToAction("Index", "Cart");
                 }
 
+                var day = DiscountPricing.Today;
+                if (!MatchesQuote(quote, Quote(cart, checkoutToken, day)))
+                {
+                    await transaction.RollbackAsync();
+                    TempData["PaymentError"] = "Please review your current cart and prices and confirm again.";
+                    return RedirectToAction(nameof(Index));
+                }
+
                 var order = new Order
                 {
                     UserId = CurrentUserId,
@@ -139,14 +176,15 @@ namespace AIPoweredOnlineShop.Controllers
                         return RedirectToAction(nameof(Index));
                     }
 
+                    var unitPrice = DiscountPricing.UnitPrice(item.Product, day);
                     order.Items.Add(new OrderItem
                     {
                         ProductId = item.ProductId,
                         Quantity = item.Quantity,
-                        UnitPrice = item.Product.Price
+                        UnitPrice = unitPrice
                     });
 
-                    total += item.Product.Price * item.Quantity;
+                    total += unitPrice * item.Quantity;
                 }
 
                 order.TotalAmount = total;

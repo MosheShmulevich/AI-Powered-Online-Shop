@@ -102,6 +102,58 @@ namespace AIPoweredOnlineShop.Controllers
                 : RedirectToAction(nameof(Categories));
         }
 
+        [HttpGet]
+        public async Task<IActionResult> Discounts()
+        {
+            return View(await _context.Products.AsNoTracking().OrderBy(p => p.Name).ToListAsync());
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> EditDiscount(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+            if (product == null) return NotFound();
+            return View(new DiscountViewModel
+            {
+                ProductName = product.Name,
+                Percentage = product.DiscountPercentage,
+                Start = product.DiscountStartDate,
+                End = product.DiscountEndDate
+            });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> EditDiscount(int id, DiscountViewModel input)
+        {
+            var product = await _context.Products.FindAsync(id);
+            if (product == null) return NotFound();
+            if (!ModelState.IsValid)
+            {
+                input.ProductName = product.Name;
+                return View(input);
+            }
+
+            product.DiscountPercentage = input.Percentage;
+            product.DiscountStartDate = input.Start;
+            product.DiscountEndDate = input.End;
+            await _context.SaveChangesAsync();
+            TempData["AdminSuccess"] = "Discount saved.";
+            return RedirectToAction(nameof(Discounts));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemoveDiscount(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+            if (product == null) return NotFound();
+            product.DiscountPercentage = null;
+            product.DiscountStartDate = null;
+            product.DiscountEndDate = null;
+            await _context.SaveChangesAsync();
+            TempData["AdminSuccess"] = "Discount removed.";
+            return RedirectToAction(nameof(Discounts));
+        }
+
         public async Task<IActionResult> Products()
         {
             var products = await _context.Products
@@ -121,7 +173,8 @@ namespace AIPoweredOnlineShop.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Product product)
+        public async Task<IActionResult> Create(
+            [Bind("Name,Description,Price,StockQuantity,Specifications,ImageUrl,CategoryId,IsActive")] Product product)
         {
             ModelState.Remove(nameof(Product.Category));
 

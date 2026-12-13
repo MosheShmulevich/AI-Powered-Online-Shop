@@ -1,6 +1,8 @@
 ﻿@model IEnumerable<AIPoweredOnlineShop.Models.Product>
 
+@using AIPoweredOnlineShop.Services
 @{
+    var day = (DateOnly)ViewBag.PricingDay;
     ViewData["Title"] = "Products";
 }
 
@@ -36,6 +38,11 @@
                    class="form-check-input mt-0 me-2"
                    id="inStockOnly" />
             <label for="inStockOnly">In Stock Only</label>
+        </div>
+        <div class="input-group-text">
+            <input type="checkbox" name="onSaleOnly" value="true" checked="@((bool)ViewBag.OnSaleOnly)"
+                   class="form-check-input mt-0 me-2" id="onSaleOnly" />
+            <label for="onSaleOnly">On Sale Only</label>
         </div>
         <input type="number"
                name="minPrice"
@@ -75,7 +82,14 @@
                         </a>
                     </h5>
                     <p class="card-text">@product.Description</p>
-                    <h5 class="text-primary">₪@product.Price.ToString("N2")</h5>
+                    <h5>
+                        @if (DiscountPricing.Active(product, day))
+                        {
+                            <del class="text-muted">₪@product.Price.ToString("N2")</del>
+                            <span class="badge bg-success">@(product.DiscountPercentage?.ToString("0.##"))% off</span>
+                        }
+                        <strong class="text-primary">₪@DiscountPricing.UnitPrice(product, day).ToString("N2")</strong>
+                    </h5>
                     <p class="text-muted">Stock: @product.StockQuantity</p>
                     <span class="badge bg-secondary">
                         @product.Category.Name
