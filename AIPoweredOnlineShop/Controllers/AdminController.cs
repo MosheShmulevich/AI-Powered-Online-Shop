@@ -23,6 +23,85 @@ namespace AIPoweredOnlineShop.Controllers
             return View();
         }
 
+        [HttpGet]
+        public async Task<IActionResult> Categories()
+        {
+            var categories = await _context.Categories.AsNoTracking()
+                .OrderBy(c => c.Name)
+                .ToListAsync();
+
+            ViewBag.ProductCounts = await _context.Products
+                .GroupBy(p => p.CategoryId)
+                .Select(group => new { Id = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(row => row.Id, row => row.Count);
+
+            return View(categories);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> CreateCategory(string? name)
+            => SaveCategory(null, name);
+
+        [HttpGet]
+        public async Task<IActionResult> EditCategory(int id)
+        {
+            var category = await _context.Categories.FindAsync(id);
+            if (category == null)
+                return NotFound();
+
+            return View(category);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> EditCategory(int id, string? name)
+            => SaveCategory(id, name);
+
+        private async Task<IActionResult> SaveCategory(int? id, string? name)
+        {
+            name = name?.Trim();
+            if (string.IsNullOrEmpty(name) || name.Contains('\0'))
+                return CategoryError(id, "Enter a valid category name.");
+
+            // Serialize category writes so concurrent requests cannot both pass the duplicate check.
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await _context.Database.ExecuteSqlRawAsync(
+                "LOCK TABLE \"Categories\" IN SHARE ROW EXCLUSIVE MODE");
+
+            if (await _context.Categories.AnyAsync(c =>
+                c.Id != id && c.Name.Trim().ToLower() == name.ToLower()))
+                return CategoryError(id, "A category with that name already exists.");
+
+            if (id.HasValue)
+            {
+                var category = await _context.Categories.FindAsync(id.Value);
+                if (category == null)
+                    return NotFound();
+
+                category.Name = name;
+            }
+            else
+            {
+                _context.Categories.Add(new Category { Name = name });
+            }
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            TempData["AdminSuccess"] = id.HasValue
+                ? "Category updated successfully!"
+                : "Category created successfully!";
+            return RedirectToAction(nameof(Categories));
+        }
+
+        private IActionResult CategoryError(int? id, string message)
+        {
+            TempData["AdminError"] = message;
+            return id.HasValue
+                ? RedirectToAction(nameof(EditCategory), new { id })
+                : RedirectToAction(nameof(Categories));
+        }
+
         public async Task<IActionResult> Products()
         {
             var products = await _context.Products

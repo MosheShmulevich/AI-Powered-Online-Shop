@@ -1,0 +1,48 @@
+@model IEnumerable<Category>
+@{
+    ViewData["Title"] = "Manage Categories";
+    var counts = (Dictionary<int, int>)ViewBag.ProductCounts;
+}
+
+<div class="container mt-4">
+    <h2>Manage Categories</h2>
+    @if (TempData["AdminSuccess"] is string success)
+    {
+        <div class="alert alert-success" role="status">@success</div>
+    }
+    @if (TempData["AdminError"] is string error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+
+    <form asp-action="CreateCategory" method="post" class="my-4">
+        <label for="name" class="form-label">New category name</label>
+        <div class="input-group">
+            <input id="name" name="name" class="form-control" required />
+            <button class="btn btn-primary" type="submit">Add Category</button>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr><th>ID</th><th>Name</th><th>Products (including hidden)</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var category in Model)
+                {
+                    <tr>
+                        <td>@category.Id</td>
+                        <td>@category.Name</td>
+                        <td>@counts.GetValueOrDefault(category.Id)</td>
+                        <td>
+                            <a asp-action="EditCategory" asp-route-id="@category.Id"
+                               class="btn btn-sm btn-outline-primary">Edit</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <a asp-action="Index" class="btn btn-secondary">Back to Dashboard</a>
+</div>
