@@ -23,6 +23,68 @@ namespace AIPoweredOnlineShop.Controllers
             return View();
         }
 
+        // xmin changes on every PostgreSQL row update, even if the status changes back.
+        private IQueryable<AdminOrderViewModel> OrderSummaries() =>
+            _context.Database.SqlQueryRaw<AdminOrderViewModel>("""
+                SELECT o."Id", o."OrderDate", o."TotalAmount", o."Status",
+                       o.xmin::text AS "Version", u."Email", u."UserName"
+                FROM "Orders" AS o
+                LEFT JOIN "AspNetUsers" AS u ON u."Id" = o."UserId"
+                """);
+
+        [HttpGet]
+        public async Task<IActionResult> Orders()
+        {
+            var orders = await OrderSummaries()
+                .OrderByDescending(o => o.OrderDate)
+                .ThenByDescending(o => o.Id)
+                .ToListAsync();
+            return View(orders);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> OrderDetails(int id)
+        {
+            var order = await OrderSummaries().SingleOrDefaultAsync(o => o.Id == id);
+            if (order == null)
+                return NotFound();
+
+            order.Items = await _context.OrderItems.AsNoTracking()
+                .Where(i => i.OrderId == id)
+                .Include(i => i.Product)
+                .OrderBy(i => i.Id)
+                .ToListAsync();
+            return View(order);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateOrderStatus(int id, string? status, string? version)
+        {
+            if (!ModelState.IsValid || status == null ||
+                !AdminOrderViewModel.Statuses.Contains(status, StringComparer.Ordinal) ||
+                !uint.TryParse(version, out _))
+                return BadRequest("Invalid order status or version.");
+
+            // Check the version and change only the status in one atomic statement.
+            int updated = await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "Orders" SET "Status" = {status}
+                WHERE "Id" = {id} AND xmin::text = {version}
+                """);
+            if (updated == 0)
+            {
+                if (!await _context.Orders.AnyAsync(o => o.Id == id))
+                    return NotFound();
+
+                TempData["AdminError"] = "This order changed since you opened it. Review the current status before saving again.";
+            }
+            else
+            {
+                TempData["AdminSuccess"] = "Order status updated.";
+            }
+
+            return RedirectToAction(nameof(OrderDetails), new { id });
+        }
+
         [HttpGet]
         public async Task<IActionResult> Categories()
         {
