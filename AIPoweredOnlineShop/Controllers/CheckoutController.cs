@@ -123,6 +123,7 @@ namespace AIPoweredOnlineShop.Controllers
                     int updated = await _context.Products
                         .Where(p =>
                             p.Id == item.ProductId &&
+                            p.IsActive &&
                             p.StockQuantity >= item.Quantity)
                         .ExecuteUpdateAsync(setters =>
                             setters.SetProperty(

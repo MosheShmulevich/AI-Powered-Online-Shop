@@ -19,7 +19,7 @@ namespace AIPoweredOnlineShop.Controllers
         }
 
         private string? CurrentUserId =>
-            User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         public async Task<IActionResult> Index()
         {
@@ -45,13 +45,23 @@ namespace AIPoweredOnlineShop.Controllers
             IActionResult ReturnToPage() =>
                 returnToCart
                     ? RedirectToAction(nameof(Index))
-                    : RedirectToAction("Details", "Products", new { id = productId });
+                    : RedirectToAction("Details", "Products",
+                        new { id = productId });
 
             var product = await _context.Products
                 .FirstOrDefaultAsync(p => p.Id == productId);
 
             if (product == null)
                 return NotFound();
+
+            // Prevent adding hidden products.
+            if (!product.IsActive)
+            {
+                TempData["Error"] =
+                    "This product is no longer available.";
+
+                return RedirectToAction(nameof(Index));
+            }
 
             if (quantity <= 0)
             {
@@ -70,13 +80,19 @@ namespace AIPoweredOnlineShop.Controllers
 
             if (quantity > product.StockQuantity - existingQuantity)
             {
-                TempData["Error"] = "Not enough stock available.";
+                TempData["Error"] =
+                    "Not enough stock available.";
+
                 return ReturnToPage();
             }
 
             if (cart == null)
             {
-                cart = new Cart { UserId = CurrentUserId };
+                cart = new Cart
+                {
+                    UserId = CurrentUserId
+                };
+
                 _context.Carts.Add(cart);
             }
 
@@ -96,6 +112,7 @@ namespace AIPoweredOnlineShop.Controllers
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Product added to cart!";
+
             return ReturnToPage();
         }
 
@@ -142,9 +159,8 @@ namespace AIPoweredOnlineShop.Controllers
                 return NotFound();
 
             _context.CartItems.Remove(item);
-            await _context.SaveChangesAsync();
 
-          
+            await _context.SaveChangesAsync();
 
             return RedirectToAction(nameof(Index));
         }

@@ -166,6 +166,53 @@ namespace AIPoweredOnlineShop.Controllers
             return RedirectToAction(nameof(Products));
         }
 
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Restore(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+
+            if (product == null)
+                return NotFound();
+
+            product.IsActive = true;
+            await _context.SaveChangesAsync();
+
+            TempData["AdminSuccess"] = "Product restored successfully!";
+            return RedirectToAction(nameof(Products));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Restock(int id, int quantity)
+        {
+            if (quantity <= 0)
+            {
+                TempData["AdminError"] = "Quantity must be greater than zero.";
+                return RedirectToAction(nameof(Products));
+            }
+
+            var product = await _context.Products.FindAsync(id);
+
+            if (product == null)
+                return NotFound();
+
+            if (quantity > int.MaxValue - product.StockQuantity)
+            {
+                TempData["AdminError"] = "Stock quantity is too large.";
+                return RedirectToAction(nameof(Products));
+            }
+
+            product.StockQuantity += quantity;
+            await _context.SaveChangesAsync();
+
+            TempData["AdminSuccess"] = "Stock updated successfully!";
+            return RedirectToAction(nameof(Products));
+        }
+
+
+
         private async Task LoadCategories()
         {
             var categories = await _context.Categories
