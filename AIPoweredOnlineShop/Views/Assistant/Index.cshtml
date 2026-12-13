@@ -1,0 +1,33 @@
+@{
+    ViewData["Title"] = "AI Shopping Assistant";
+}
+<link rel="stylesheet" href="~/css/assistant.css" asp-append-version="true" />
+<section class="shop-chat mx-auto my-4">
+    <header class="d-flex justify-content-between align-items-center gap-2">
+        <h1 class="h3">AI Shopping Assistant</h1>
+        <button type="button" id="clear-chat" class="btn btn-sm btn-outline-secondary">Clear chat</button>
+    </header>
+    <p>Search by budget or specifications, or compare up to three products.</p>
+    <div id="suggestions" class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button" class="btn btn-outline-primary rounded-pill">Laptops under ₪5,000</button>
+        <button type="button" class="btn btn-outline-primary rounded-pill">Compare two smartphones</button>
+        <button type="button" class="btn btn-outline-primary rounded-pill">Headphones with ANC</button>
+        <button type="button" class="btn btn-outline-primary rounded-pill">Show current deals</button>
+    </div>
+    <div id="conversation" role="log" aria-label="Conversation"
+         data-details="@Url.Action("Details", "Products")" data-root="@Url.Content("~/")"></div>
+    <form asp-action="Ask" method="post" id="ask-form">
+        <label for="question" class="form-label">What are you looking for?</label>
+        <div class="input-group">
+            <input class="form-control" id="question" maxlength="500" required autocomplete="off"
+                   placeholder="Try a product name or a budget" aria-describedby="chat-privacy" />
+            <button class="btn btn-primary" type="submit">Send</button>
+        </div>
+        <small class="text-muted" id="chat-privacy">Questions are sent to OpenAI. Leave out personal or payment information.
+            Prices and stock reflect the catalog at search time.</small>
+    </form>
+    <a asp-controller="Products" asp-action="Index" class="d-inline-block mt-3">Browse all products</a>
+</section>
+@section Scripts {
+    <script src="~/js/assistant.js" asp-append-version="true"></script>
+}

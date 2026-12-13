@@ -1,0 +1,12 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace AIPoweredOnlineShop.Models;
+
+public sealed class AssistantRequest
+{
+    [Required, StringLength(500)]
+    public string Question { get; init; } = "";
+
+    [Required, MaxLength(3)]
+    public int[] PreviousIds { get; init; } = [];
+}
