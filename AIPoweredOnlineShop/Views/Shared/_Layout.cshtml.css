@@ -1,48 +1,90 @@
-﻿/* Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-for details on configuring this project to bundle and minify static web assets. */
-
-a.navbar-brand {
-  white-space: normal;
-  text-align: center;
-  word-break: break-all;
+.tz-skip:focus {
+    position: fixed;
+    top: .5rem;
+    left: .5rem;
+    padding: .75rem;
+    z-index: 1100;
+    background: var(--tz-white);
 }
-
-a {
-  color: #0077cc;
+.tz-header {
+    background: var(--tz-white);
+    border-bottom: 1px solid var(--tz-line);
+    box-shadow: 0 3px 14px rgb(11 21 43 / 3%);
 }
-
-.btn-primary {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
+.navbar { min-height: 4.75rem; }
+.tz-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tz-unit);
+    color: var(--tz-navy);
+    font-size: 1.4rem;
+    font-weight: 800;
+    letter-spacing: -.055em;
+    text-decoration: none;
 }
-
-.nav-pills .nav-link.active, .nav-pills .show > .nav-link {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
+.tz-zone { color: var(--tz-blue); }
+.tz-mark {
+    display: grid;
+    place-items: center;
+    width: 2.15rem;
+    height: 2.15rem;
+    color: var(--tz-white);
+    background: linear-gradient(130deg, #397bff, var(--tz-blue-hover));
+    border-radius: .65rem;
 }
-
-.border-top {
-  border-top: 1px solid #e5e5e5;
+.navbar-toggler { min-height: 44px; border-radius: var(--tz-radius); }
+.tz-header ::deep .navbar-nav {
+    gap: .25rem;
+    font-size: .93rem;
 }
-.border-bottom {
-  border-bottom: 1px solid #e5e5e5;
+.tz-header ::deep .nav-link {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 44px;
+    padding: .6rem;
+    border-radius: .65rem;
+    color: var(--tz-slate);
+    font-size: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color var(--tz-ease), background-color var(--tz-ease);
 }
-
-.box-shadow {
-  box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .05);
+.tz-header ::deep .nav-link:hover { color: var(--tz-blue-hover); background: var(--tz-cloud); }
+.tz-header ::deep .nav-link[aria-current="page"] {
+    color: var(--tz-blue-hover);
+    background: var(--tz-ice);
+    box-shadow: inset 0 -3px var(--tz-blue);
 }
-
-button.accept-policy {
-  font-size: 1rem;
-  line-height: inherit;
+.tz-header ::deep .tz-ai { color: var(--tz-blue); }
+.tz-header ::deep .tz-account { align-items: center; }
+.tz-header ::deep .text-truncate { max-width: 9rem; }
+.tz-footer {
+    padding-block: 2rem;
+    color: #b8c6de;
+    background: var(--tz-navy);
 }
-
-.footer {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  white-space: nowrap;
-  line-height: 60px;
+.tz-footer .tz-logo { color: white; }
+.tz-footer nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: #dae6fa;
+    font-size: .925rem;
+    text-decoration: none;
+}
+.tz-footer nav a:hover { color: white; text-decoration: underline; text-underline-offset: .3em; }
+@media (max-width: 1199.98px) {
+    .tz-header { max-height: 85vh; overflow-y: auto; }
+    .navbar-collapse { padding-block: 1rem; }
+    .tz-header ::deep .tz-account {
+        align-items: flex-start;
+        border-top: 1px solid var(--tz-line);
+        margin-top: .75rem;
+        padding-top: .75rem;
+    }
+    .tz-header ::deep .text-truncate { max-width: 70vw; }
+}
+@media (max-width: 575.98px) {
+    .tz-footer .container { flex-direction: column; }
 }

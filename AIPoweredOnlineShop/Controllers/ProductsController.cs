@@ -71,6 +71,11 @@ namespace AIPoweredOnlineShop.Controllers
 
             priced = sortOrder switch
             {
+                // Checkout persists orders only on successful payment. Status tracks fulfillment.
+                "popular" => priced.OrderByDescending(p => _context.OrderItems
+                    .Where(i => i.ProductId == p.Product.Id && !string.IsNullOrWhiteSpace(i.Order.CheckoutToken))
+                    .Sum(i => (long?)i.Quantity) ?? 0L)
+                    .ThenBy(p => p.Product.Id),
                 "price_asc" => priced.OrderBy(p => p.Price),
                 "price_desc" => priced.OrderByDescending(p => p.Price),
                 _ => priced.OrderBy(p => p.Product.Id)

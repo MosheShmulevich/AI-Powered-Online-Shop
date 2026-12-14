@@ -1,0 +1,82 @@
+.tz-hero {
+    color: var(--tz-navy);
+    background: radial-gradient(ellipse at 86% 75%, #bed5ff, transparent 55%),
+                linear-gradient(115deg, #f5f8fd, #e5eeff);
+    border: 1px solid #e1e9f6;
+    border-radius: var(--tz-panel-radius);
+    padding: clamp(2rem, 6vw, 5.5rem);
+    overflow: hidden;
+    isolation: isolate;
+}
+.tz-hero .tz-brand {
+    color: var(--tz-blue-hover);
+    font-size: .82rem;
+    font-weight: 700;
+    letter-spacing: .16em;
+}
+.tz-hero h1 {
+    font-size: clamp(3rem, 5.6vw, 5.25rem);
+    font-weight: 750;
+    letter-spacing: -.055em;
+    line-height: 1.04;
+}
+.tz-hero h1 span { color: var(--tz-blue); }
+.tz-hero .tz-intro {
+    max-width: 26rem;
+    color: var(--tz-slate);
+    font-size: clamp(1.1rem, 1.5vw, 1.25rem);
+    line-height: 1.6;
+}
+.tz-hero .btn.btn-primary {
+    padding: 1rem 1.5rem;
+    font-size: 1.05rem;
+    box-shadow: 0 .6rem 1.4rem rgb(23 84 232 / 18%);
+}
+.tz-hero .tz-count strong { color: var(--tz-navy); font-variant-numeric: tabular-nums; }
+.tz-hero .tz-count { color: var(--tz-slate); }
+.tz-hero .tz-visual {
+    position: relative;
+    max-width: 30rem;
+    aspect-ratio: 1;
+}
+.tz-hero .tz-visual::before {
+    content: "";
+    position: absolute;
+    inset: 6%;
+    border-radius: 50%;
+    background: linear-gradient(150deg, #ffffffbf, #ffffff10);
+    border: 1px solid #ffffffcf;
+    box-shadow: 0 0 0 2rem #ffffff26;
+}
+.tz-hero img {
+    position: relative;
+    mix-blend-mode: multiply;
+}
+.tz-guide {
+    background: var(--tz-white);
+    border: 1px solid var(--tz-line);
+    border-radius: var(--tz-card-radius);
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+    box-shadow: var(--tz-shadow);
+}
+.tz-spark {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    background: var(--tz-ice);
+    color: var(--tz-blue);
+    border-radius: var(--tz-radius);
+}
+.tz-spark svg { width: 1.6rem; height: 1.6rem; }
+@media (prefers-reduced-motion: no-preference) {
+    :is(.tz-guide, .tz-hero) .btn svg { transition: transform var(--tz-ease); }
+    :is(.tz-guide, .tz-hero) .btn:is(:hover, :focus-visible) svg { transform: translateX(3px); }
+}
+@media (max-width: 767.98px) {
+    .tz-hero { padding-inline: 1rem; }
+    .tz-hero h1 { font-size: clamp(2rem, 10vw, 3.5rem); }
+    .tz-guide { flex-direction: column; text-align: center; }
+    .tz-guide > div { margin-inline: auto; }
+    .tz-hero .tz-visual { width: min(82%, 19rem); }
+}

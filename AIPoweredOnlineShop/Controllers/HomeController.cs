@@ -1,4 +1,6 @@
 using AIPoweredOnlineShop.Models;
+using AIPoweredOnlineShop.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 using TechZone.Data;
@@ -7,9 +9,11 @@ namespace AIPoweredOnlineShop.Controllers
 {
     public class HomeController : Controller
     {
-        public IActionResult Index()
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Index([FromServices] ApplicationDbContext db, CancellationToken cancellationToken)
         {
-            return View();
+            var activeProductCount = await db.Products.CountAsync(p => p.IsActive, cancellationToken);
+            return View(activeProductCount);
         }
 
         public IActionResult Privacy()

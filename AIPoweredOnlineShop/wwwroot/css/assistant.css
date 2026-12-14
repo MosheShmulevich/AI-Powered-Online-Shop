@@ -30,3 +30,24 @@
 .shop-chat .card a { margin-top: auto; }
 .shop-chat .table td { min-width: 10rem; }
 .shop-chat .table th { min-width: 7rem; }
+.shop-chat .match-reason {
+    border-inline-start: 3px solid var(--tz-blue, #1754e8);
+    padding-inline-start: .75rem;
+    color: var(--tz-midnight, #132544);
+    font-size: .95rem;
+}
+.shop-chat .table-responsive { margin-bottom: 1rem; }
+.shop-chat .table :is(th, td) { vertical-align: middle; }
+.shop-chat .table .product-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    background: var(--tz-blue, #1754e8);
+    white-space: nowrap;
+    text-decoration: none;
+}
+.shop-chat .table .product-link:is(:hover, :focus-visible) {
+    background: var(--tz-blue-hover, #1042bd);
+    text-decoration: underline;
+}

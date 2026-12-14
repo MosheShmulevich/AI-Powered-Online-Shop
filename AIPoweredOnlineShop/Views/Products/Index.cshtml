@@ -1,101 +1,164 @@
-﻿@model IEnumerable<AIPoweredOnlineShop.Models.Product>
-
+@model IEnumerable<AIPoweredOnlineShop.Models.Product>
 @using AIPoweredOnlineShop.Services
 @{
-    var day = (DateOnly)ViewBag.PricingDay;
     ViewData["Title"] = "Products";
+    var day = (DateOnly)ViewBag.PricingDay;
+    var query = Context.Request.Query;
+    var sort = query["sortOrder"].ToString();
+    var categoryId = query["categoryId"].ToString();
+    var inStock = bool.TryParse(query["inStockOnly"], out var stock) && stock;
+    var count = Model.Count();
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/products.css" asp-append-version="true" />
 }
 
-<h2>Explore Our Products</h2>
-<p>Find the right tech for your needs.</p>
-
-<form asp-controller="Products" asp-action="Index" method="get" class="mb-4">
-    <div class="input-group">
-        <input type="text"
-               name="search"
-               class="form-control"
-               placeholder="Search products..." />
-
-        <select name="categoryId" class="form-select">
-            <option value="">All Categories</option>
-
-            @foreach (var category in ViewBag.Categories)
-            {
-                <option value="@category.Id">
-                    @category.Name
-                </option>
-            }
-        </select>
-        <select name="sortOrder" class="form-select">
-            <option value="">Default Sorting</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-        </select>
-        <div class="input-group-text">
-            <input type="checkbox"
-                   name="inStockOnly"
-                   value="true"
-                   class="form-check-input mt-0 me-2"
-                   id="inStockOnly" />
-            <label for="inStockOnly">In Stock Only</label>
-        </div>
-        <div class="input-group-text">
-            <input type="checkbox" name="onSaleOnly" value="true" checked="@((bool)ViewBag.OnSaleOnly)"
-                   class="form-check-input mt-0 me-2" id="onSaleOnly" />
-            <label for="onSaleOnly">On Sale Only</label>
-        </div>
-        <input type="number"
-               name="minPrice"
-               class="form-control"
-               placeholder="Min Price ₪"
-               min="0"
-               step="0.01" />
-
-        <input type="number"
-               name="maxPrice"
-               class="form-control"
-               placeholder="Max Price ₪"
-               min="0"
-               step="0.01" />
-        <button type="submit" class="btn btn-primary">
-            Search
-        </button>
-    </div>
-</form>
-
-<div class="row g-4">
-    @foreach (var product in Model)
+<section class="tz-store" aria-labelledby="catalog-heading">
+    <header class="catalog-heading">
+        <h1 id="catalog-heading">Explore products</h1>
+        <span class="result-count" role="status">@count @(count == 1 ? "product" : "products")</span>
+    </header>
+    @if (TempData["BuyNowError"] is string purchaseError)
     {
-        <div class="col-md-4 col-lg-3">
-            <div class="card h-100 shadow-sm">
-                <img src="@product.ImageUrl"
-                     class="card-img-top"
-                     alt="@product.Name"
-                     style="height: 180px; object-fit: contain; padding: 15px;" />
-                <div class="card-body">
-                    <h5 class="card-title">
-                        <a asp-controller="Products"
-                           asp-action="Details"
-                           asp-route-id="@product.Id"
-                           class="stretched-link text-decoration-none text-dark">
-                            @product.Name
-                        </a>
-                    </h5>
-                    <p class="card-text">@product.Description</p>
-                    <h5>
-                        @if (DiscountPricing.Active(product, day))
-                        {
-                            <del class="text-muted">₪@product.Price.ToString("N2")</del>
-                            <span class="badge bg-success">@(product.DiscountPercentage?.ToString("0.##"))% off</span>
-                        }
-                        <strong class="text-primary">₪@DiscountPricing.UnitPrice(product, day).ToString("N2")</strong>
-                    </h5>
-                    <p class="text-muted">Stock: @product.StockQuantity</p>
-                    <span class="badge bg-secondary">
-                        @product.Category.Name
-                    </span>
+        <div class="alert alert-warning" role="alert">@purchaseError</div>
+    }
+
+    <div class="catalog-layout">
+        <form asp-controller="Products" asp-action="Index" method="get" role="search" class="catalog-tools">
+            <div class="search-bar">
+                <div class="search-field">
+                    <label class="visually-hidden" for="search">Search by product name</label>
+                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+                    </svg>
+                    <input id="search" name="search" type="search" class="form-control"
+                           value="@query["search"]" placeholder="Search by product name" />
+                </div>
+                <button class="btn btn-primary" type="submit">Search</button>
+                <label for="sortOrder" class="visually-hidden">Sort products</label>
+                <select id="sortOrder" name="sortOrder" class="form-select" aria-label="Sort products">
+                    <option value="">Default sorting</option>
+                    <option value="popular" selected="@(sort == "popular")">Most Popular</option>
+                    <option value="price_asc" selected="@(sort == "price_asc")">Price: Low to high</option>
+                    <option value="price_desc" selected="@(sort == "price_desc")">Price: High to low</option>
+                </select>
+                <button type="button" class="btn btn-outline-primary d-lg-none filter-toggle"
+                        data-bs-toggle="collapse" data-bs-target="#product-filters"
+                        aria-expanded="false" aria-controls="product-filters">Filters</button>
+            </div>
+            <div class="collapse d-lg-block" id="product-filters">
+                <div class="filter-panel card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 class="h5 mb-0">Filters</h2>
+                        <a asp-controller="Products" asp-action="Index">Reset all</a>
+                    </div>
+                    <div>
+                        <label class="form-label" for="categoryId">Category</label>
+                        <select id="categoryId" name="categoryId" class="form-select">
+                            <option value="">All categories</option>
+                            @foreach (Category category in ViewBag.Categories)
+                            {
+                                <option value="@category.Id" selected="@(category.Id.ToString() == categoryId)">@category.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <fieldset>
+                        <legend class="form-label">Price range (₪)</legend>
+                        <div class="d-flex gap-2">
+                            <label class="visually-hidden" for="minPrice">Minimum price in shekels</label>
+                            <input id="minPrice" name="minPrice" type="number" class="form-control"
+                                   min="0" step="0.01" value="@query["minPrice"]" placeholder="Min" />
+                            <label class="visually-hidden" for="maxPrice">Maximum price in shekels</label>
+                            <input id="maxPrice" name="maxPrice" type="number" class="form-control"
+                                   min="0" step="0.01" value="@query["maxPrice"]" placeholder="Max" />
+                        </div>
+                    </fieldset>
+                    <div class="filter-checks">
+                        <label for="inStockOnly">
+                            <input id="inStockOnly" name="inStockOnly" type="checkbox" class="form-check-input"
+                                   value="true" checked="@inStock" /> In stock only
+                        </label>
+                        <label for="onSaleOnly">
+                            <input id="onSaleOnly" name="onSaleOnly" type="checkbox" class="form-check-input"
+                                   value="true" checked="@((bool)ViewBag.OnSaleOnly)" /> On sale only
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Apply filters</button>
                 </div>
             </div>
-        </div>
-    }
-</div>
+        </form>
+
+        @if (count == 0)
+        {
+            <div class="catalog-empty card text-center align-items-center">
+                <svg width="48" height="48" aria-hidden="true" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                    <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6M7 10h6" />
+                </svg>
+                <h2 class="h4 mt-3">No products found</h2>
+                <p>Try a shorter product name or remove a filter.</p>
+                <a asp-controller="Products" asp-action="Index" class="btn btn-outline-primary">View all products</a>
+            </div>
+        }
+        else
+        {
+            <div class="product-grid">
+                @foreach (var product in Model)
+                {
+                    var onSale = DiscountPricing.Active(product, day);
+                    var available = product.IsActive && product.StockQuantity > 0;
+                    <article class="product-tile card">
+                        <div class="product-photo">
+                            <img src="@product.ImageUrl" alt="@product.Name" loading="lazy" decoding="async" />
+                            @if (onSale)
+                            {
+                                <span class="sale-label">@(product.DiscountPercentage?.ToString("0.##"))% off</span>
+                            }
+                        </div>
+                        <div class="tile-content">
+                            <div class="tile-meta">
+                                <span class="category-label">@product.Category.Name</span>
+                                <span class="stock-label @(available ? "" : "sold-out")">
+                                    @(available ? $"{product.StockQuantity} in stock" : "Out of stock")
+                                </span>
+                            </div>
+                            <h2 class="tile-name">
+                                <a asp-controller="Products" asp-action="Details" asp-route-id="@product.Id"
+                                   class="stretched-link">@product.Name</a>
+                            </h2>
+                            <p class="tile-description">@product.Description</p>
+                            <div class="price-line mt-auto">
+                                <strong>₪@DiscountPricing.UnitPrice(product, day).ToString("N2")</strong>
+                                @if (onSale)
+                                {
+                                    <del><span class="visually-hidden">Original price </span>₪@product.Price.ToString("N2")</del>
+                                }
+                            </div>
+                            @if (available)
+                            {
+                                <div class="purchase-actions">
+                                    <form asp-controller="Cart" asp-action="Add" method="post">
+                                        <input type="hidden" name="productId" value="@product.Id" />
+                                        <input type="hidden" name="quantity" value="1" />
+                                        <button class="btn btn-outline-primary" type="submit"
+                                                aria-label="Add to Cart: @product.Name">
+                                            <partial name="_TechZoneIcon" model='"cart"' /> Add to Cart
+                                        </button>
+                                    </form>
+                                    <a asp-controller="Checkout" asp-action="Index" asp-route-buyNow="@product.Id"
+                                       class="btn btn-primary" aria-label="Buy Now: @product.Name">Buy Now</a>
+                                </div>
+                            }
+                            else
+                            {
+                                <a asp-controller="Products" asp-action="Details" asp-route-id="@product.Id"
+                                   class="btn btn-outline-secondary position-relative z-2 mt-3">View details</a>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </div>
+</section>

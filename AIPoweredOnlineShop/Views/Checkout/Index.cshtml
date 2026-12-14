@@ -3,6 +3,7 @@
 @using AIPoweredOnlineShop.Services
 @{
     var day = (DateOnly)ViewBag.PricingDay;
+    int? buyNow = ViewBag.BuyNow;
     ViewData["Title"] = "Checkout";
 
     decimal total = Model.Items.Sum(item =>
@@ -10,7 +11,11 @@
 }
 
 <div class="container mt-4">
-    <h2>Checkout 🛒</h2>
+    <h2>@(buyNow.HasValue ? "Buy Now Checkout" : "Checkout 🛒")</h2>
+    @if (buyNow.HasValue)
+    {
+        <p>Only the product below is included. Your shopping cart will stay unchanged.</p>
+    }
     <hr />
 
     @if (TempData["PaymentMessage"] != null)
@@ -66,11 +71,15 @@
     </h3>
 
     <div class="d-flex gap-2 mt-4 flex-wrap">
-        <a asp-controller="Cart"
-           asp-action="Index"
-           class="btn btn-outline-secondary">
-            Back to Cart
-        </a>
+        @if (buyNow.HasValue)
+        {
+            <a asp-controller="Products" asp-action="Details" asp-route-id="@buyNow"
+               class="btn btn-outline-secondary">Back to Product</a>
+        }
+        else
+        {
+            <a asp-controller="Cart" asp-action="Index" class="btn btn-outline-secondary">Back to Cart</a>
+        }
 
         <form asp-controller="Checkout"
               asp-action="ProcessPayment"
@@ -79,6 +88,11 @@
                    name="checkoutToken"
                    value="@ViewBag.CheckoutToken" />
 
+            @if (buyNow.HasValue)
+            {
+                <input type="hidden" name="buyNow" value="@buyNow" />
+                <input type="hidden" name="quantity" value="@Model.Items.Single().Quantity" />
+            }
             <input type="hidden" name="quote" value="@ViewBag.Quote" />
             <input type="hidden"
                    name="simulateSuccess"
@@ -96,6 +110,11 @@
                    name="checkoutToken"
                    value="@ViewBag.CheckoutToken" />
 
+            @if (buyNow.HasValue)
+            {
+                <input type="hidden" name="buyNow" value="@buyNow" />
+                <input type="hidden" name="quantity" value="@Model.Items.Single().Quantity" />
+            }
             <input type="hidden"
                    name="simulateSuccess"
                    value="false" />

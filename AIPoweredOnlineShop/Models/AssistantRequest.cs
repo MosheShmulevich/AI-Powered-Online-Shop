@@ -9,4 +9,7 @@ public sealed class AssistantRequest
 
     [Required, MaxLength(3)]
     public int[] PreviousIds { get; init; } = [];
+
+    [Required, MaxLength(3)]
+    public string[] History { get; init; } = [];
 }

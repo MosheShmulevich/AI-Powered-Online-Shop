@@ -14,6 +14,7 @@ using System.Security.Claims;
 namespace AIPoweredOnlineShop.Controllers
 {
     [Authorize]
+    [RequireHttps]
     public class CheckoutController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -26,10 +27,10 @@ namespace AIPoweredOnlineShop.Controllers
             _quotes = protection.CreateProtector("TechZone.Checkout.v1");
         }
 
-        private static string Quote(Cart cart, string token, DateOnly day) =>
+        private static string Quote(Cart cart, string token, DateOnly day, bool direct) =>
             JsonSerializer.Serialize(new
             {
-                cart.UserId, cart.Id, token,
+                cart.UserId, cart.Id, token, direct,
                 Items = cart.Items.OrderBy(i => i.Id).Select(i => new
                 {
                     i.Id, i.ProductId, i.Quantity,
@@ -47,29 +48,61 @@ namespace AIPoweredOnlineShop.Controllers
         private string? CurrentUserId =>
             User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-        public async Task<IActionResult> Index()
+        private async Task<Cart?> LoadSelection(string userId, int? buyNow, int quantity)
         {
-            if (CurrentUserId == null)
-                return Challenge();
+            if (buyNow is int productId)
+            {
+                var product = await _context.Products.AsNoTracking()
+                    .SingleOrDefaultAsync(p => p.Id == productId && p.IsActive &&
+                        p.StockQuantity >= quantity);
+                if (product == null) return null;
 
-            var cart = await _context.Carts
+                // Reuse the checkout summary without attaching or saving a cart.
+                return new Cart
+                {
+                    UserId = userId,
+                    Items = [new CartItem { ProductId = productId, Product = product, Quantity = quantity }]
+                };
+            }
+
+            return await _context.Carts
                 .AsNoTracking()
                 .Include(c => c.Items)
                 .ThenInclude(i => i.Product)
-                .FirstOrDefaultAsync(c =>
-                    c.UserId == CurrentUserId);
+                .FirstOrDefaultAsync(c => c.UserId == userId);
+        }
 
-            if (cart == null || !cart.Items.Any())
+        private IActionResult MissingSelection(bool direct)
+        {
+            if (direct)
             {
-                TempData["Error"] = "Your cart is empty.";
-                return RedirectToAction("Index", "Cart");
+                TempData["BuyNowError"] = "This product is unavailable or there isn't enough stock. No purchase was made.";
+                return RedirectToAction("Index", "Products");
             }
+            TempData["Error"] = "Your cart is empty.";
+            return RedirectToAction("Index", "Cart");
+        }
+
+        // Identity can resume this read-only URL after login. Only the POST places an order.
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Index(int? buyNow = null, int quantity = 1)
+        {
+            if (CurrentUserId == null) return Challenge();
+            if (!ModelState.IsValid || buyNow <= 0 || quantity <= 0 ||
+                (Request.Query.ContainsKey("buyNow") && buyNow == null))
+                return BadRequest("Invalid product or quantity.");
+
+            var cart = await LoadSelection(CurrentUserId, buyNow, quantity);
+            if (cart == null || !cart.Items.Any())
+                return MissingSelection(buyNow.HasValue);
 
             var token = Guid.NewGuid().ToString("N");
             var day = DiscountPricing.Today;
             ViewBag.CheckoutToken = token;
             ViewBag.PricingDay = day;
-            ViewBag.Quote = _quotes.Protect(Quote(cart, token, day));
+            ViewBag.BuyNow = buyNow;
+            ViewBag.Quote = _quotes.Protect(Quote(cart, token, day, buyNow.HasValue));
 
             return View(cart);
         }
@@ -78,12 +111,13 @@ namespace AIPoweredOnlineShop.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ProcessPayment(
             bool simulateSuccess,
-            string checkoutToken, string? quote)
+            string checkoutToken, string? quote, int? buyNow = null, int quantity = 1)
         {
             if (CurrentUserId == null)
                 return Challenge();
 
-            if (string.IsNullOrWhiteSpace(checkoutToken) ||
+            if (!ModelState.IsValid || buyNow <= 0 || quantity <= 0 ||
+                string.IsNullOrWhiteSpace(checkoutToken) ||
                 !Guid.TryParseExact(checkoutToken, "N", out _))
             {
                 return BadRequest("Invalid checkout request.");
@@ -100,12 +134,16 @@ namespace AIPoweredOnlineShop.Controllers
                     nameof(Success),
                     new { id = previousOrder.Id });
 
+            IActionResult Review() => buyNow.HasValue
+                ? RedirectToAction(nameof(Index), new { buyNow, quantity })
+                : RedirectToAction(nameof(Index));
+
             if (!simulateSuccess)
             {
                 TempData["PaymentError"] =
                     "Simulated payment failed. Please try again.";
 
-                return RedirectToAction(nameof(Index));
+                return Review();
             }
 
             await using var transaction =
@@ -113,27 +151,21 @@ namespace AIPoweredOnlineShop.Controllers
 
             try
             {
-                var cart = await _context.Carts
-                    .AsNoTracking()
-                    .Include(c => c.Items)
-                    .ThenInclude(i => i.Product)
-                    .FirstOrDefaultAsync(c =>
-                        c.UserId == CurrentUserId);
+                var cart = await LoadSelection(CurrentUserId, buyNow, quantity);
 
                 if (cart == null || !cart.Items.Any())
                 {
                     await transaction.RollbackAsync();
 
-                    TempData["Error"] = "Your cart is empty.";
-                    return RedirectToAction("Index", "Cart");
+                    return MissingSelection(buyNow.HasValue);
                 }
 
                 var day = DiscountPricing.Today;
-                if (!MatchesQuote(quote, Quote(cart, checkoutToken, day)))
+                if (!MatchesQuote(quote, Quote(cart, checkoutToken, day, buyNow.HasValue)))
                 {
                     await transaction.RollbackAsync();
-                    TempData["PaymentError"] = "Please review your current cart and prices and confirm again.";
-                    return RedirectToAction(nameof(Index));
+                    TempData["PaymentError"] = "Your selection or price changed. Review the current total and confirm again.";
+                    return Review();
                 }
 
                 var order = new Order
@@ -154,13 +186,17 @@ namespace AIPoweredOnlineShop.Controllers
 
                         TempData["PaymentError"] =
                             "Invalid product quantity.";
-                        return RedirectToAction(nameof(Index));
+                        return Review();
                     }
 
                     int updated = await _context.Products
                         .Where(p =>
                             p.Id == item.ProductId &&
                             p.IsActive &&
+                            p.Price == item.Product.Price &&
+                            p.DiscountPercentage == item.Product.DiscountPercentage &&
+                            p.DiscountStartDate == item.Product.DiscountStartDate &&
+                            p.DiscountEndDate == item.Product.DiscountEndDate &&
                             p.StockQuantity >= item.Quantity)
                         .ExecuteUpdateAsync(setters =>
                             setters.SetProperty(
@@ -172,8 +208,8 @@ namespace AIPoweredOnlineShop.Controllers
                         await transaction.RollbackAsync();
 
                         TempData["PaymentError"] =
-                            "One or more products are out of stock.";
-                        return RedirectToAction(nameof(Index));
+                            "Price or availability changed. Please review your purchase again.";
+                        return Review();
                     }
 
                     var unitPrice = DiscountPricing.UnitPrice(item.Product, day);
@@ -193,17 +229,18 @@ namespace AIPoweredOnlineShop.Controllers
 
                 await _context.SaveChangesAsync();
 
-                int deletedItems = await _context.CartItems
-                    .Where(i => i.CartId == cart.Id)
-                    .ExecuteDeleteAsync();
-
-                if (deletedItems != cart.Items.Count)
+                if (!buyNow.HasValue)
                 {
-                    await transaction.RollbackAsync();
+                    int deletedItems = await _context.CartItems
+                        .Where(i => i.CartId == cart.Id)
+                        .ExecuteDeleteAsync();
 
-                    TempData["PaymentError"] =
-                        "Your cart changed. Please review it again.";
-                    return RedirectToAction("Index", "Cart");
+                    if (deletedItems != cart.Items.Count)
+                    {
+                        await transaction.RollbackAsync();
+                        TempData["Error"] = "Your cart changed. Please review it again.";
+                        return RedirectToAction("Index", "Cart");
+                    }
                 }
 
                 await transaction.CommitAsync();

@@ -1,118 +1,106 @@
-﻿@model AIPoweredOnlineShop.Models.Product
-
+@model AIPoweredOnlineShop.Models.Product
 @using AIPoweredOnlineShop.Services
 @{
-    var day = DiscountPricing.Today;
     ViewData["Title"] = Model.Name;
+    var day = DiscountPricing.Today;
+    var onSale = DiscountPricing.Active(Model, day);
+    var available = Model.IsActive && Model.StockQuantity > 0;
+    var specs = Model.Specifications.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/products.css" asp-append-version="true" />
 }
 
-<div class="container mt-4">
-    <a asp-controller="Products" asp-action="Index"
-       class="btn btn-outline-secondary mb-4">
-        ← Back to Products
-    </a>
+<div class="tz-store">
+    <nav class="product-path" aria-label="Breadcrumb">
+        <a asp-controller="Products" asp-action="Index">Products</a>
+        <span aria-hidden="true">/</span>
+        <a asp-controller="Products" asp-action="Index" asp-route-categoryId="@Model.CategoryId">@Model.Category.Name</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">@Model.Name</span>
+    </nav>
 
-    <div class="row g-5">
-        <div class="col-md-6">
-            <img src="@Model.ImageUrl"
-                 alt="@Model.Name"
-                 class="img-fluid rounded"
-                 style="width: 100%; height: 400px; object-fit: contain;" />
+    <article class="product-detail card" aria-labelledby="product-name">
+        <div class="product-photo">
+            <img src="@Model.ImageUrl" alt="@Model.Name" fetchpriority="high" />
         </div>
-
-        <div class="col-md-6">
-            <span class="badge bg-secondary mb-3">
-                @Model.Category.Name
-            </span>
-
-            <h2>@Model.Name</h2>
-            <p class="text-muted">@Model.Description</p>
-
-            <h3 class="text-primary my-4">
-                <span>
-                    @if (DiscountPricing.Active(Model, day))
-                    {
-                        <del class="text-muted">₪@Model.Price.ToString("N2")</del>
-                        <span class="badge bg-success">@(Model.DiscountPercentage?.ToString("0.##"))% off</span>
-                    }
-                    <strong class="text-primary">₪@DiscountPricing.UnitPrice(Model, day).ToString("N2")</strong>
-                </span>
-            </h3>
-
-            <h5>Specifications</h5>
-            <p>@Model.Specifications</p>
-
-            <h5>Availability</h5>
-            @if (Model.StockQuantity > 0)
-            {
-                <p class="text-success">
-                    In Stock (@Model.StockQuantity available)
-                </p>
-            }
-            else
-            {
-                <p class="text-danger">Out of Stock</p>
-            }
-
-            <div class="mt-4">
-                @if (Model.StockQuantity > 0)
+        <div class="product-info">
+            <span class="category-label">@Model.Category.Name</span>
+            <h1 id="product-name">@Model.Name</h1>
+            <p class="product-summary">@Model.Description</p>
+            <div class="price-line">
+                <strong>₪@DiscountPricing.UnitPrice(Model, day).ToString("N2")</strong>
+                @if (onSale)
                 {
+                    <del><span class="visually-hidden">Original price </span>₪@Model.Price.ToString("N2")</del>
+                    <span class="sale-label">@(Model.DiscountPercentage?.ToString("0.##"))% off</span>
+                }
+            </div>
+            <p class="stock-label @(available ? "" : "sold-out")">
+                @(available ? $"In stock · {Model.StockQuantity} available" : "Out of stock")
+            </p>
+            @if (TempData["Error"] is string error)
+            {
+                <div class="alert alert-warning" role="alert">@error</div>
+            }
+            @if (available)
+            {
+                <div class="purchase-actions">
                     <form asp-controller="Cart" asp-action="Add" method="post">
                         <input type="hidden" name="productId" value="@Model.Id" />
                         <input type="hidden" name="quantity" value="1" />
-
-                        <button type="submit" class="btn btn-primary btn-lg">
-                            Add to Cart
+                        <button type="submit" class="btn btn-outline-primary">
+                            <partial name="_TechZoneIcon" model='"cart"' /> Add to Cart
                         </button>
                     </form>
+                    <a asp-controller="Checkout" asp-action="Index" asp-route-buyNow="@Model.Id" class="btn btn-primary">
+                        Buy Now <partial name="_TechZoneIcon" model='"arrow"' />
+                    </a>
+                </div>
+            }
+            else
+            {
+                <button class="btn btn-secondary w-100" disabled>Out of stock</button>
+            }
+
+            <section class="product-specs" aria-labelledby="specs-heading">
+                <h2 class="h5" id="specs-heading">Specifications</h2>
+                @if (specs.Length > 0)
+                {
+                    <ul>
+                        @foreach (var spec in specs)
+                        {
+                            <li>@spec</li>
+                        }
+                    </ul>
                 }
                 else
                 {
-                    <button class="btn btn-secondary btn-lg" disabled>
-                        Out of Stock
-                    </button>
+                    <p>Specifications are unavailable for this product.</p>
                 }
-            </div>
-
-            @if (TempData["Success"] != null)
-            {
-                <div class="toast-container position-fixed top-0 end-0 p-3"
-                     style="z-index: 1100;">
-                    <div id="cartToast"
-                         class="toast text-bg-success border-0"
-                         role="status"
-                         aria-live="polite"
-                         aria-atomic="true">
-                        <div class="d-flex">
-                            <div class="toast-body">
-                                ✅ @TempData["Success"]
-                            </div>
-                            <button type="button"
-                                    class="btn-close btn-close-white me-2 m-auto"
-                                    data-bs-dismiss="toast"
-                                    aria-label="Close">
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            }
-
-            @section Scripts {
-                <script>
-                                document.addEventListener('DOMContentLoaded', function () {
-                                    const toastElement = document.getElementById('cartToast');
-
-                                    if (toastElement) {
-                                        const toast = new bootstrap.Toast(toastElement, {
-                                            delay: 3000
-                                        });
-
-                                        toast.show();
-                                    }
-                                });
-                </script>
-            }
-
+            </section>
         </div>
-    </div>
+    </article>
+    <a asp-controller="Products" asp-action="Index" class="back-link">← Back to Products</a>
+
+    @if (TempData["Success"] is string success)
+    {
+        <div class="toast-container position-fixed top-0 end-0 p-3">
+            <div id="cartToast" class="toast text-bg-success border-0" role="status"
+                 aria-live="polite" aria-atomic="true">
+                <div class="d-flex">
+                    <div class="toast-body">@success</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                            data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        </div>
+    }
 </div>
+
+@section Scripts {
+    <script>
+        const cartToast = document.getElementById("cartToast");
+        if (cartToast) new bootstrap.Toast(cartToast, { delay: 3000 }).show();
+    </script>
+}

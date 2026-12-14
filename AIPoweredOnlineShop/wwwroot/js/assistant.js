@@ -6,6 +6,7 @@
     const send = form.querySelector("button");
     const money = new Intl.NumberFormat("en-IL", { style: "currency", currency: "ILS" });
     let previousIds = [];
+    let history = [];
 
     function add(parent, tag, text, classes = "") {
         const node = document.createElement(tag);
@@ -22,8 +23,9 @@
     }
 
     function link(parent, item) {
-        add(parent, "a", "View product", "btn btn-outline-primary btn-sm").href =
-            log.dataset.details + "/" + encodeURIComponent(item.id);
+        const action = add(parent, "a", "View product", "btn btn-primary product-link");
+        action.href = log.dataset.details + "/" + encodeURIComponent(item.id);
+        action.setAttribute("aria-label", "View product: " + item.name);
     }
 
     function cards(products) {
@@ -39,6 +41,7 @@
                 }
             }
             add(card, "h2", item.name, "h6 mt-2");
+            add(card, "p", item.reason, "match-reason");
             add(card, "p", item.specifications || "Not specified", "small");
             price(add(card, "p", ""), item);
             link(card, item);
@@ -47,21 +50,29 @@
 
     function compare(products) {
         const table = add(add(log, "div", "", "table-responsive"), "table", "", "table table-striped");
-        for (const field of ["Product", "Category", "Price", "Specifications", "Details"]) {
-            const row = add(table, "tr", "");
-            add(row, "th", field).scope = "row";
-            for (const item of products) {
-                const cell = add(row, "td", "");
-                if (field === "Price") price(cell, item);
-                else if (field === "Details") link(cell, item);
-                else cell.textContent = field === "Product" ? item.name :
-                    item[field.toLowerCase()] || "Not specified";
-            }
+        add(table, "caption", "Product comparison", "visually-hidden");
+        const head = add(add(table, "thead", ""), "tr", "");
+        add(head, "th", "Product").scope = "col";
+        for (const item of products) add(head, "th", item.name).scope = "col";
+        const body = add(table, "tbody", "");
+        function row(label, render) {
+            const tr = add(body, "tr", "");
+            add(tr, "th", label).scope = "row";
+            for (const item of products) render(add(tr, "td", ""), item);
         }
+        row("Price", price);
+        row("Category", (cell, item) => cell.textContent = item.category);
+        const fields = new Set(products.flatMap(item => Object.keys(item.attributes)));
+        for (const field of fields) {
+            row(field, (cell, item) => cell.textContent = item.attributes[field] || "Not specified");
+        }
+        row("Specifications", (cell, item) => cell.textContent = item.specifications || "Not specified");
+        row("Details", link);
     }
 
     clear.onclick = () => {
         previousIds = [];
+        history = [];
         log.replaceChildren();
         input.value = "";
         input.focus();
@@ -86,7 +97,7 @@
                     "Content-Type": "application/json",
                     RequestVerificationToken: form.elements.__RequestVerificationToken.value
                 },
-                body: JSON.stringify({ question, previousIds }),
+                body: JSON.stringify({ question, previousIds, history }),
                 signal: AbortSignal.timeout(25000)
             });
             if (response.status === 429) {
@@ -95,6 +106,7 @@
             }
             const result = await response.json();
             reply.textContent = result.message || "Please refresh the page and try again.";
+            if (response.ok) history = [...history, question].slice(-3);
             if (response.ok && result.products.length) {
                 previousIds = result.products.map(item => item.id);
                 if (result.comparison) compare(result.products);
