@@ -97,6 +97,12 @@ namespace AIPoweredOnlineShop.Controllers
             if (cart == null || !cart.Items.Any())
                 return MissingSelection(buyNow.HasValue);
 
+            if (cart.Items.Any(item => item.Product.IsRemoved))
+            {
+                TempData["Error"] = "Remove unavailable products from your cart before checking out.";
+                return RedirectToAction("Index", "Cart");
+            }
+
             var token = Guid.NewGuid().ToString("N");
             var day = DiscountPricing.Today;
             ViewBag.CheckoutToken = token;

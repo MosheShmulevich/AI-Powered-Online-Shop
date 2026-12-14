@@ -100,6 +100,16 @@
                                     </form>
                                 }
 
+                                <details>
+                                    <summary class="btn btn-outline-danger btn-sm">Remove</summary>
+                                    <form asp-action="Remove" asp-route-id="@product.Id" method="post" class="mt-2">
+                                        <p>Remove @product.Name permanently from sale? This cannot be undone. Previous orders are kept.</p>
+                                        <button type="submit" name="confirmed" value="true" class="btn btn-danger btn-sm">
+                                            Confirm removal
+                                        </button>
+                                    </form>
+                                </details>
+
                                 <form asp-controller="Admin"
                                       asp-action="Restock"
                                       asp-route-id="@product.Id"

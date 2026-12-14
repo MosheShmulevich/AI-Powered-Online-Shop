@@ -17,6 +17,11 @@ namespace AIPoweredOnlineShop.Data
         {
             base.OnModelCreating(modelBuilder);
 
+            modelBuilder.Entity<Product>().Property(p => p.IsRemoved)
+                .HasDefaultValue(false).IsConcurrencyToken();
+            modelBuilder.Entity<Product>().ToTable("Products", table =>
+                table.HasCheckConstraint("CK_Products_RemovedInactive", "NOT (\"IsRemoved\" AND \"IsActive\")"));
+
             modelBuilder.Entity<Product>().Property(p => p.DiscountPercentage).HasPrecision(5, 2);
             modelBuilder.Entity<Product>().ToTable("Products", table =>
                 table.HasCheckConstraint("CK_Products_Discount", """

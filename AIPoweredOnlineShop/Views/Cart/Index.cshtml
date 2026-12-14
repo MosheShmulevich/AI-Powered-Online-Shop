@@ -5,7 +5,8 @@
     var day = DiscountPricing.Today;
     ViewData["Title"] = "Shopping Cart";
 
-    decimal total = Model?.Items.Sum(item =>
+    bool hasRemoved = Model?.Items.Any(item => item.Product.IsRemoved) == true;
+    decimal total = Model?.Items.Where(item => !item.Product.IsRemoved).Sum(item =>
         DiscountPricing.UnitPrice(item.Product, day) * item.Quantity) ?? 0;
 }
 
@@ -51,6 +52,12 @@
                     <tr>
                         <td>@item.Product.Name</td>
 
+                        @if (item.Product.IsRemoved)
+                        {
+                            <td colspan="3" class="text-danger">Unavailable. Remove this item to continue checkout.</td>
+                        }
+                        else
+                        {
                         <td>
                             @if (DiscountPricing.Active(item.Product, day))
                             {
@@ -107,6 +114,7 @@
                         <td>
                             ₪@((DiscountPricing.UnitPrice(item.Product, day) * item.Quantity).ToString("N2"))
                         </td>
+                        }
 
                         <td>
                             <form asp-controller="Cart"
@@ -138,11 +146,12 @@
                 Continue Shopping
             </a>
 
-            <a asp-controller="Checkout"
-               asp-action="Index"
-               class="btn btn-success">
-                Proceed to Checkout
-            </a>
+            @if (!hasRemoved)
+            {
+                <a asp-controller="Checkout" asp-action="Index" class="btn btn-success">
+                    Proceed to Checkout
+                </a>
+            }
         </div>
     }
 </div>

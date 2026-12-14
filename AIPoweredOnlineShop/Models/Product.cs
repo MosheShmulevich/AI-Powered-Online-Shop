@@ -27,5 +27,6 @@ namespace AIPoweredOnlineShop.Models
 
         // False means hidden from customers, not deleted from the database.
         public bool IsActive { get; set; } = true;
+        public bool IsRemoved { get; set; }
     }
 }

@@ -199,6 +199,12 @@ namespace AIPoweredOnlineShop.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsRemoved")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -220,6 +226,8 @@ namespace AIPoweredOnlineShop.Migrations
                     b.ToTable("Products", null, t =>
                         {
                             t.HasCheckConstraint("CK_Products_Discount", "(\"DiscountPercentage\" IS NULL AND \"DiscountStartDate\" IS NULL AND \"DiscountEndDate\" IS NULL)\r\nOR (\"DiscountPercentage\" IS NOT NULL AND \"DiscountPercentage\" BETWEEN 1 AND 99\r\n    AND \"DiscountStartDate\" IS NOT NULL AND \"DiscountEndDate\" IS NOT NULL\r\n    AND (\"DiscountEndDate\" - \"DiscountStartDate\") BETWEEN 0 AND 6)");
+
+                            t.HasCheckConstraint("CK_Products_RemovedInactive", "NOT (\"IsRemoved\" AND \"IsActive\")");
                         });
                 });
 

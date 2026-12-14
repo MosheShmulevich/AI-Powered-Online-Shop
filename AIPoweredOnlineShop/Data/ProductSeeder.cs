@@ -7,6 +7,9 @@ namespace AIPoweredOnlineShop.Data
         public static async Task SeedAsync(ApplicationDbContext context)
         {
            
+            // Seed only an empty store. Renamed and retired products must stay that way.
+            if (await context.Products.AnyAsync()) return;
+
             context.Products.AddRange(new Product
             {
                 Name = "Dell XPS 13",
@@ -258,14 +261,6 @@ namespace AIPoweredOnlineShop.Data
                         CategoryId = 4
                     });
 
-                    foreach (var entry in context.ChangeTracker.Entries<Product>()
-                        .Where(e => e.State == EntityState.Added).ToList())
-                    {
-                        if (await context.Products.AnyAsync(p => p.Name == entry.Entity.Name))
-                        {
-                            entry.State = EntityState.Detached;
-                        }
-                    }
             await context.SaveChangesAsync();
         }
     }

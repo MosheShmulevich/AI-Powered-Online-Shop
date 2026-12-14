@@ -1,4 +1,4 @@
-﻿
+
 using AIPoweredOnlineShop.Data;
 using AIPoweredOnlineShop.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -12,6 +12,22 @@ namespace AIPoweredOnlineShop.Controllers
     public class AdminController : Controller
     {
         private readonly ApplicationDbContext _context;
+
+        private IQueryable<Product> ManagedProducts => _context.Products.Where(p => !p.IsRemoved);
+
+        private async Task<bool> SaveProductAsync()
+        {
+            try
+            {
+                await _context.SaveChangesAsync();
+                return true;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["AdminError"] = "This product is no longer available for changes.";
+                return false;
+            }
+        }
 
         public AdminController(ApplicationDbContext context)
         {
@@ -147,7 +163,7 @@ namespace AIPoweredOnlineShop.Controllers
                 .OrderBy(c => c.Name)
                 .ToListAsync();
 
-            ViewBag.ProductCounts = await _context.Products
+            ViewBag.ProductCounts = await ManagedProducts
                 .GroupBy(p => p.CategoryId)
                 .Select(group => new { Id = group.Key, Count = group.Count() })
                 .ToDictionaryAsync(row => row.Id, row => row.Count);
@@ -222,13 +238,13 @@ namespace AIPoweredOnlineShop.Controllers
         [HttpGet]
         public async Task<IActionResult> Discounts()
         {
-            return View(await _context.Products.AsNoTracking().OrderBy(p => p.Name).ToListAsync());
+            return View(await ManagedProducts.AsNoTracking().OrderBy(p => p.Name).ToListAsync());
         }
 
         [HttpGet]
         public async Task<IActionResult> EditDiscount(int id)
         {
-            var product = await _context.Products.FindAsync(id);
+            var product = await ManagedProducts.SingleOrDefaultAsync(p => p.Id == id);
             if (product == null) return NotFound();
             return View(new DiscountViewModel
             {
@@ -242,7 +258,7 @@ namespace AIPoweredOnlineShop.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> EditDiscount(int id, DiscountViewModel input)
         {
-            var product = await _context.Products.FindAsync(id);
+            var product = await ManagedProducts.SingleOrDefaultAsync(p => p.Id == id);
             if (product == null) return NotFound();
             if (!ModelState.IsValid)
             {
@@ -253,7 +269,7 @@ namespace AIPoweredOnlineShop.Controllers
             product.DiscountPercentage = input.Percentage;
             product.DiscountStartDate = input.Start;
             product.DiscountEndDate = input.End;
-            await _context.SaveChangesAsync();
+            if (!await SaveProductAsync()) return RedirectToAction(nameof(Products));
             TempData["AdminSuccess"] = "Discount saved.";
             return RedirectToAction(nameof(Discounts));
         }
@@ -261,19 +277,19 @@ namespace AIPoweredOnlineShop.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> RemoveDiscount(int id)
         {
-            var product = await _context.Products.FindAsync(id);
+            var product = await ManagedProducts.SingleOrDefaultAsync(p => p.Id == id);
             if (product == null) return NotFound();
             product.DiscountPercentage = null;
             product.DiscountStartDate = null;
             product.DiscountEndDate = null;
-            await _context.SaveChangesAsync();
+            if (!await SaveProductAsync()) return RedirectToAction(nameof(Products));
             TempData["AdminSuccess"] = "Discount removed.";
             return RedirectToAction(nameof(Discounts));
         }
 
         public async Task<IActionResult> Products()
         {
-            var products = await _context.Products
+            var products = await ManagedProducts
                 .Include(p => p.Category)
                 .OrderBy(p => p.Id)
                 .ToListAsync();
@@ -333,7 +349,7 @@ namespace AIPoweredOnlineShop.Controllers
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            var product = await _context.Products.FindAsync(id);
+            var product = await ManagedProducts.SingleOrDefaultAsync(p => p.Id == id);
 
             if (product == null)
                 return NotFound();
@@ -375,7 +391,7 @@ namespace AIPoweredOnlineShop.Controllers
                 return View(input);
             }
 
-            var product = await _context.Products.FindAsync(id);
+            var product = await ManagedProducts.SingleOrDefaultAsync(p => p.Id == id);
 
             if (product == null)
                 return NotFound();
@@ -388,7 +404,7 @@ namespace AIPoweredOnlineShop.Controllers
             product.ImageUrl = input.ImageUrl;
             product.CategoryId = input.CategoryId;
 
-            await _context.SaveChangesAsync();
+            if (!await SaveProductAsync()) return RedirectToAction(nameof(Products));
 
             TempData["AdminSuccess"] =
                 "Product updated successfully!";
@@ -400,14 +416,14 @@ namespace AIPoweredOnlineShop.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Hide(int id)
         {
-            var product = await _context.Products.FindAsync(id);
+            var product = await ManagedProducts.SingleOrDefaultAsync(p => p.Id == id);
 
             if (product == null)
                 return NotFound();
 
             product.IsActive = false;
 
-            await _context.SaveChangesAsync();
+            if (!await SaveProductAsync()) return RedirectToAction(nameof(Products));
 
             TempData["AdminSuccess"] =
                 "Product hidden successfully!";
@@ -416,17 +432,36 @@ namespace AIPoweredOnlineShop.Controllers
         }
 
 
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Remove(int id, [FromForm] bool confirmed)
+        {
+            if (!confirmed || !ModelState.IsValid)
+            {
+                TempData["AdminError"] = "Confirm the removal before continuing.";
+                return RedirectToAction(nameof(Products));
+            }
+
+            var changed = await ManagedProducts.Where(p => p.Id == id)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(p => p.IsActive, false)
+                    .SetProperty(p => p.IsRemoved, true));
+            if (changed == 0) return NotFound();
+
+            TempData["AdminSuccess"] = "Product removed. Previous orders are unchanged.";
+            return RedirectToAction(nameof(Products));
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Restore(int id)
         {
-            var product = await _context.Products.FindAsync(id);
+            var product = await ManagedProducts.SingleOrDefaultAsync(p => p.Id == id);
 
             if (product == null)
                 return NotFound();
 
             product.IsActive = true;
-            await _context.SaveChangesAsync();
+            if (!await SaveProductAsync()) return RedirectToAction(nameof(Products));
 
             TempData["AdminSuccess"] = "Product restored successfully!";
             return RedirectToAction(nameof(Products));
@@ -442,7 +477,7 @@ namespace AIPoweredOnlineShop.Controllers
                 return RedirectToAction(nameof(Products));
             }
 
-            var product = await _context.Products.FindAsync(id);
+            var product = await ManagedProducts.SingleOrDefaultAsync(p => p.Id == id);
 
             if (product == null)
                 return NotFound();
@@ -454,7 +489,7 @@ namespace AIPoweredOnlineShop.Controllers
             }
 
             product.StockQuantity += quantity;
-            await _context.SaveChangesAsync();
+            if (!await SaveProductAsync()) return RedirectToAction(nameof(Products));
 
             TempData["AdminSuccess"] = "Stock updated successfully!";
             return RedirectToAction(nameof(Products));

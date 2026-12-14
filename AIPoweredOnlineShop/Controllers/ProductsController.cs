@@ -33,8 +33,12 @@ namespace AIPoweredOnlineShop.Controllers
 
             if (!string.IsNullOrWhiteSpace(search))
             {
+                var pattern = $"%{search}%";
                 products = products.Where(p =>
-                    EF.Functions.ILike(p.Name, $"%{search}%"));
+                    EF.Functions.ILike(p.Name, pattern) ||
+                    EF.Functions.ILike(p.Description, pattern) ||
+                    EF.Functions.ILike(p.Specifications, pattern) ||
+                    EF.Functions.ILike(p.Category.Name, pattern));
             }
 
             if (categoryId.HasValue)
