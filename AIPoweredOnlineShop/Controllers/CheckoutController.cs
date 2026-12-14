@@ -13,7 +13,7 @@ using System.Security.Claims;
 
 namespace AIPoweredOnlineShop.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Customer")]
     [RequireHttps]
     public class CheckoutController : Controller
     {

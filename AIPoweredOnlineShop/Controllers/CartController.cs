@@ -8,7 +8,7 @@ using System.Security.Claims;
 
 namespace AIPoweredOnlineShop.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Customer")]
     public class CartController : Controller
     {
         private readonly ApplicationDbContext _context;
