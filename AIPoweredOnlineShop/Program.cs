@@ -93,27 +93,6 @@ using (var scope = app.Services.CreateScope())
         }
     }
 
-    var userManager = scope.ServiceProvider
-        .GetRequiredService<UserManager<IdentityUser>>();
-
-    // Existing customer
-    var customer = await userManager.FindByEmailAsync("test@example.com");
-
-    if (customer != null &&
-        !await userManager.IsInRoleAsync(customer, "Customer"))
-    {
-        await userManager.AddToRoleAsync(customer, "Customer");
-    }
-
-    // Temporary local setup: assign Administrator role
-    var admin = await userManager.FindByEmailAsync("admin@example.com");
-
-    if (admin != null &&
-        admin.EmailConfirmed &&
-        !await userManager.IsInRoleAsync(admin, "Administrator"))
-    {
-        await userManager.AddToRoleAsync(admin, "Administrator");
-    }
 }
 
 app.Run();
