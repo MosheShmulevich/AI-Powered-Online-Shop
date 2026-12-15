@@ -17,6 +17,8 @@ public sealed class AssistantController(ShoppingAssistantService assistant) : Co
     public async Task<IActionResult> Ask([FromBody] AssistantRequest? input, CancellationToken cancellation)
     {
         if (input == null || !ModelState.IsValid || string.IsNullOrWhiteSpace(input.Question)
+            || (input.QuickAction != null && (input.QuickAction != "compare-phones" ||
+                input.Question.Trim() != "Compare two smartphones"))
             || input.Question.Contains('\0') || input.PreviousIds.Any(id => id <= 0)
             || input.PreviousIds.Distinct().Count() != input.PreviousIds.Length
             || input.History.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 500 || s.Contains('\0')))

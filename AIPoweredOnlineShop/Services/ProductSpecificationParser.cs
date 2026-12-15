@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace AIPoweredOnlineShop.Services;
 
 public sealed record CatalogItem(int Id, string Name, string Category, decimal Price,
-    decimal? OriginalPrice, string Specifications, string ImageUrl, string Description)
+    decimal? OriginalPrice, string Specifications, string ImageUrl, string Description, int StockQuantity)
 {
     internal Hardware Specs { get; } = ProductSpecificationParser.Parse(Specifications);
 }
@@ -20,7 +20,19 @@ internal static class ProductSpecificationParser
 
     internal static Hardware Parse(string text)
     {
-        var attributes = new Dictionary<string, string>();
+        var attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void Extract(string label, string pattern)
+        {
+            var match = Regex.Match(text, pattern, RegexOptions.IgnoreCase);
+            if (match.Success) attributes[label] = match.Value.Trim();
+        }
+        Extract("Screen size", @"\b\d+(?:\.\d+)?[ -]?inch(?:es)?\b");
+        Extract("Display", @"\b(AMOLED|OLED|IPS(?: Black)?|LCD|VA|TN)\b");
+        Extract("Resolution", @"\b(4K(?: UHD)?|UHD|QHD|Full HD|FHD|1080p|1440p|2160p)\b");
+        Extract("Response time", @"\b\d+(?:\.\d+)?\s*ms\b");
+        Extract("Connectivity", @"\b(Bluetooth(?: \d+(?:\.\d+)?)?|Wireless|Wired)\b");
+        Extract("ANC", @"(?:^|(?<=,))\s*(?:ANC|Active Noise Cancel(?:l)?ation)(?=,|$)");
+        Extract("Ports", @"\bUSB-C(?: Hub| charging)?\b");
         int ram = Number(text, @"\b(\d+)\s*GB\s*RAM\b");
         int storage = 0;
         int hz = Number(text, @"\b(\d+)\s*Hz\b");
@@ -48,7 +60,7 @@ internal static class ProductSpecificationParser
 
     private static string Normalize(string text)
     {
-        var words = Regex.Replace(text.ToLowerInvariant(), @"[^\p{L}\d.]+", " ").Trim();
+        var words = Regex.Replace(text.ToLowerInvariant(), @"[^\p{L}\d.]+", " ").Trim(' ', '.');
         return Regex.Replace(words, @"(?<=\d) (?=gb|tb|hz|inch|ms)", "");
     }
 
@@ -97,6 +109,19 @@ internal static class ProductSpecificationParser
                 _ => actual >= amount
             };
             if (actual == 0 || !meetsLimit) return false;
+        }
+        // Enforce explicit, unambiguous technology terms even if omitted by the model.
+        if (q.Intent != "explain" && q.RequestedSpec.Length == 0 &&
+            !(q.Intent == "compare" && q.Names.Length > 0) &&
+            !Regex.IsMatch(question, @"\b(or|without|avoid|not|no)\b", RegexOptions.IgnoreCase))
+        {
+            foreach (Match feature in Regex.Matches(question,
+                @"\b(?:AMOLED|OLED|ANC|Bluetooth|QHD|UHD|IPS|RTX\s*\d{4}|GTX\s*\d{4})\b",
+                RegexOptions.IgnoreCase))
+            {
+                if (!Contains(p.Specifications, feature.Value) && !Contains(p.Name, feature.Value))
+                    return false;
+            }
         }
         return q.Features.All(term => Contains(p.Specifications, term) || Contains(p.Name, term)
             || Contains(p.Description, term));

@@ -4,6 +4,8 @@ namespace AIPoweredOnlineShop.Models;
 
 public sealed class AssistantRequest
 {
+    public string? QuickAction { get; init; }
+
     [Required, StringLength(500)]
     public string Question { get; init; } = "";
 

@@ -44,6 +44,7 @@
             add(card, "p", item.reason, "match-reason");
             add(card, "p", item.specifications || "Not specified", "small");
             price(add(card, "p", ""), item);
+            add(card, "p", item.stockQuantity + " in stock", "small");
             link(card, item);
         }
     }
@@ -61,6 +62,7 @@
             for (const item of products) render(add(tr, "td", ""), item);
         }
         row("Price", price);
+        row("In stock", (cell, item) => cell.textContent = item.stockQuantity);
         row("Category", (cell, item) => cell.textContent = item.category);
         const fields = new Set(products.flatMap(item => Object.keys(item.attributes)));
         for (const field of fields) {
@@ -78,12 +80,23 @@
         input.focus();
     };
     document.querySelectorAll("#suggestions button").forEach(button => {
-        button.onclick = () => { input.value = button.textContent; input.focus(); };
+        button.addEventListener("click", () => {
+            if (send.disabled) return;
+            if (button.id === "compare-phones") {
+                sendQuestion(button.textContent.trim(), button.id);
+                return;
+            }
+            input.value = button.textContent.trim();
+            input.focus();
+        });
     });
 
-    form.addEventListener("submit", async event => {
+    form.addEventListener("submit", event => {
         event.preventDefault();
-        const question = input.value.trim();
+        sendQuestion(input.value.trim());
+    });
+
+    async function sendQuestion(question, quickAction) {
         if (!question || send.disabled) return;
         send.disabled = clear.disabled = true;
         input.value = "";
@@ -97,7 +110,7 @@
                     "Content-Type": "application/json",
                     RequestVerificationToken: form.elements.__RequestVerificationToken.value
                 },
-                body: JSON.stringify({ question, previousIds, history }),
+                body: JSON.stringify(quickAction ? { question, quickAction } : { question, previousIds, history }),
                 signal: AbortSignal.timeout(25000)
             });
             if (response.status === 429) {
@@ -106,8 +119,12 @@
             }
             const result = await response.json();
             reply.textContent = result.message || "Please refresh the page and try again.";
-            if (response.ok) history = [...history, question].slice(-3);
+            if (response.ok && !result.continueContext) {
+                previousIds = [];
+                history = [];
+            }
             if (response.ok && result.products.length) {
+                history = [...history, question].slice(-3);
                 previousIds = result.products.map(item => item.id);
                 if (result.comparison) compare(result.products);
                 else cards(result.products);
@@ -119,5 +136,5 @@
             log.scrollTop = log.scrollHeight;
             input.focus();
         }
-    });
+    }
 })();
